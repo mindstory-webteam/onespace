@@ -53,7 +53,6 @@ SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "")
 SMTP_FROM = os.getenv("SMTP_FROM", "Onespace <no-reply@onespace.local>")
 SMTP_SECURITY = os.getenv("SMTP_SECURITY", "starttls").strip().lower()
 
-<<<<<<< HEAD
 # How email is sent: "smtp", "zeptomail" (Zoho ZeptoMail API), "brevo" (Brevo API) or "log"
 # (write to data/mail.log only). Empty = "smtp" when SMTP_HOST is set, otherwise "log".
 # The API providers use HTTPS (port 443), which works on hosts that block SMTP ports,
@@ -63,8 +62,6 @@ EMAIL_API_KEY = os.getenv("EMAIL_API_KEY", "").strip()
 EMAIL_API_URL = os.getenv("EMAIL_API_URL", "").strip()
 EMAIL_FROM = os.getenv("EMAIL_FROM", "").strip() or SMTP_FROM
 
-=======
->>>>>>> daa40cdce075c66eaf0a823e7c6a22276621e072
 COOKIE_SECURE = os.getenv("ONESPACE_COOKIE_SECURE", "0") in ("1", "true", "yes")
 CORS_ORIGINS = [o.strip() for o in os.getenv("ONESPACE_CORS_ORIGINS", "").split(",") if o.strip()]
 TICK_SECONDS = int(os.getenv("ONESPACE_TICK_SECONDS", "3600") or 0)

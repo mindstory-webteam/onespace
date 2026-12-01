@@ -78,11 +78,7 @@ onespace-app/
 │   │   ├── automation.py          automation rules, job queue, webhooks, encrypted credentials
 │   │   ├── account.py             profile, profile photo, email change, monthly billing, audit list
 │   │   ├── images.py              JPEG/PNG/WebP validation for uploads
-<<<<<<< HEAD
 │   │   ├── mailer.py              email via SMTP, ZeptoMail or Brevo API; console + data/mail.log when off or failing
-=======
-│   │   ├── mailer.py              SMTP sending, or console + data/mail.log when SMTP is off
->>>>>>> daa40cdce075c66eaf0a823e7c6a22276621e072
 │   │   └── cli.py                 command-line tools (create-admin, seed-demo, tick, list-users)
 │   └── tests/
 │       ├── conftest.py            isolated temporary database for tests
@@ -302,15 +298,11 @@ All settings live in `backend/.env`. Restart the backend after changing it.
 | `ONESPACE_SECRET_KEY` | *(empty)* | Signs sessions, hashes codes and encrypts integration tokens. If empty, a random key is generated once and kept in `data/secret.key`. Keep it stable: changing it signs everyone out and makes saved integration tokens unreadable |
 | `ONESPACE_ADMIN_EMAIL` | `admin@onespace.local` | Owner administrator created on first start (only when no users exist) |
 | `ONESPACE_ADMIN_NAME` | `Administrator` | Display name of that administrator |
-<<<<<<< HEAD
 | `EMAIL_PROVIDER` | *(empty)* | `smtp`, `zeptomail`, `brevo` or `log`. Empty = `smtp` if `SMTP_HOST` is set, otherwise `log` |
 | `EMAIL_API_KEY` | *(empty)* | ZeptoMail Send Mail token or Brevo API key (API providers send over HTTPS) |
 | `EMAIL_API_URL` | *(provider default)* | Optional override of the API endpoint |
 | `EMAIL_FROM` | value of `SMTP_FROM` | Sender shown on emails |
 | `SMTP_HOST` | *(empty)* | Mail server. Empty (and no API provider) means emails are printed to the console and `data/mail.log` instead of sent |
-=======
-| `SMTP_HOST` | *(empty)* | Mail server. Empty means emails are printed to the console instead of sent |
->>>>>>> daa40cdce075c66eaf0a823e7c6a22276621e072
 | `SMTP_PORT` | `587` | Mail server port |
 | `SMTP_USERNAME` / `SMTP_PASSWORD` | *(empty)* | Mail server login |
 | `SMTP_FROM` | `Onespace <no-reply@onespace.local>` | Sender shown on emails |
@@ -327,7 +319,6 @@ Frontend setting (optional): when starting the dev server, `ONESPACE_API_URL` po
 
 ## 10. Email (SMTP) setup
 
-<<<<<<< HEAD
 Test any setup with `python -m app.cli test-email --to you@company.com` (on a server installed with the kit: `onespace-cli test-email --to …`). If sending fails, the message is also written to `data/mail.log`, so a sign-in code is never lost.
 
 **Hosts that block SMTP ports.** DigitalOcean Droplets block ports 25, 465 and 587, so SMTP times out there. Use an HTTPS email API instead (details in [deploy/DEPLOY.md](deploy/DEPLOY.md), step 4):
@@ -339,9 +330,6 @@ EMAIL_FROM=Onespace <web@yourcompany.com>
 ```
 
 **SMTP.** Where SMTP ports are open (your PC, most other hosts), fill in the SMTP lines in `backend/.env` and restart the backend. Examples:
-=======
-Fill in the SMTP lines in `backend/.env` and restart the backend. Examples:
->>>>>>> daa40cdce075c66eaf0a823e7c6a22276621e072
 
 **Gmail / Google Workspace.** Create an App Password under Google Account → Security → 2-Step Verification → App passwords.
 ```

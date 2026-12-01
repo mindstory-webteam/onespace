@@ -195,11 +195,8 @@ def main(argv=None) -> int:
     sub.add_parser("seed-demo", help="load sample data into an empty database")
     sub.add_parser("tick", help="run retainer preparation and automation jobs now")
     sub.add_parser("list-users", help="list accounts")
-<<<<<<< HEAD
     t = sub.add_parser("test-email", help="send a test email with the current settings")
     t.add_argument("--to", required=True)
-=======
->>>>>>> daa40cdce075c66eaf0a823e7c6a22276621e072
     args = parser.parse_args(argv)
     if args.cmd == "create-admin":
         create_admin(args.email.strip().lower(), args.name.strip())
@@ -209,7 +206,6 @@ def main(argv=None) -> int:
         tick()
     elif args.cmd == "list-users":
         list_users()
-<<<<<<< HEAD
     elif args.cmd == "test-email":
         from . import mailer
         print("Email setup:", mailer.check())
@@ -217,8 +213,6 @@ def main(argv=None) -> int:
         print("Sent." if ok and config.EMAIL_PROVIDER != "log" else "Written to mail.log (email is not configured)." if ok else
               "FAILED. The reason is in the line above and in mail.log.")
         return 0 if ok else 1
-=======
->>>>>>> daa40cdce075c66eaf0a823e7c6a22276621e072
     return 0
 
 

@@ -72,7 +72,6 @@ tail -n 5 /var/lib/onespace/mail.log
 
 Codes go to this log until email is configured (step 4).
 
-<<<<<<< HEAD
 ## Step 4 — Send real emails
 
 **DigitalOcean blocks SMTP ports 25, 465 and 587 on every Droplet**, so Zoho Mail SMTP times out (`Email to … failed via smtp: timed out` in the log). Send through an email API over HTTPS instead. Until email works, every code is still written to the server: `tail -n 8 /var/lib/onespace/mail.log`.
@@ -115,25 +114,6 @@ onespace-cli test-email --to web@mindstory.in
 `Sent.` means it works. Otherwise the reason is printed (for example `HTTP 401` = wrong key, sender not verified = finish step 2).
 
 Option C: ask DigitalOcean support to unblock SMTP for your account (not guaranteed). If they do, set `EMAIL_PROVIDER=smtp` with `SMTP_HOST=smtppro.zoho.in`, `SMTP_PORT=465`, `SMTP_SECURITY=ssl`, `SMTP_USERNAME=web@mindstory.in` and a Zoho app password in `SMTP_PASSWORD`.
-=======
-## Step 4 — Send real emails (Zoho)
-
-1. In Zoho: **Accounts → Security → App Passwords → Generate**, name it “Onespace”, copy the password.
-2. On the server: `nano /etc/onespace/onespace.env` and set:
-
-```
-SMTP_HOST=smtppro.zoho.in
-SMTP_PORT=465
-SMTP_SECURITY=ssl
-SMTP_USERNAME=web@mindstory.in
-SMTP_PASSWORD=the-app-password
-SMTP_FROM="Onespace <web@mindstory.in>"
-```
-
-3. Save (Ctrl+O, Enter, Ctrl+X), then `systemctl restart onespace`.
-
-If Zoho rejects the login, try `smtp.zoho.in` (personal / free accounts) or `.com` instead of `.in` if your Zoho account is in the US data centre. DigitalOcean may block outgoing mail ports on new accounts; if mails never arrive and `journalctl -u onespace` shows a timeout, open a DigitalOcean support ticket to unblock SMTP, or use port 587 with `SMTP_SECURITY=starttls`.
->>>>>>> daa40cdce075c66eaf0a823e7c6a22276621e072
 
 ## Step 5 — HTTPS with your own domain (recommended, required for app-store builds)
 
@@ -214,11 +194,7 @@ Keep `/etc/onespace/onespace.env` with the backups: the `ONESPACE_SECRET_KEY` in
 |---|---|
 | Browser can't open the IP | `systemctl status nginx`, `ufw status`, and the DigitalOcean Cloud Firewall (if you use one) must allow 80/443 |
 | “502 Bad Gateway” | The API is down: `journalctl -u onespace -n 50 --no-pager` |
-<<<<<<< HEAD
 | No sign-in code email | `journalctl -u onespace -n 30` shows the reason; the code is also in `tail -n 8 /var/lib/onespace/mail.log`. On DigitalOcean use Brevo or ZeptoMail (step 4) |
-=======
-| No sign-in code email | `tail /var/lib/onespace/mail.log` (no SMTP yet) or the SMTP settings in step 4 |
->>>>>>> daa40cdce075c66eaf0a823e7c6a22276621e072
 | Web sign-in loops back to login over HTTPS | `ONESPACE_COOKIE_SECURE=1` must be set (done automatically with `--domain`) |
 | Web sign-in fails on plain HTTP | `ONESPACE_COOKIE_SECURE` must be `0` while there is no HTTPS |
 | certbot fails | The A record must point to 64.227.171.209 and port 80 must be open; retry `certbot --nginx -d your.domain --redirect` |
