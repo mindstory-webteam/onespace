@@ -72,6 +72,7 @@ ONESPACE_DATA_DIR=$DATA
 ONESPACE_SECRET_KEY=$SECRET
 ONESPACE_ADMIN_EMAIL=${ADMIN_EMAIL:-admin@onespace.local}
 ONESPACE_ADMIN_NAME="$ADMIN_NAME"
+<<<<<<< HEAD
 # 1 when the site is served over HTTPS (set automatically once a certificate is issued)
 ONESPACE_COOKIE_SECURE=0
 ONESPACE_CORS_ORIGINS=
@@ -86,14 +87,31 @@ ONESPACE_TICK_SECONDS=3600
 EMAIL_PROVIDER=
 EMAIL_API_KEY=
 EMAIL_FROM="Onespace <you@yourcompany.com>"
+=======
+# 1 when the site is served over HTTPS (set automatically when --domain is used)
+ONESPACE_COOKIE_SECURE=$([[ -n "$DOMAIN" ]] && echo 1 || echo 0)
+ONESPACE_CORS_ORIGINS=
+ONESPACE_TICK_SECONDS=3600
+
+# Email. Until SMTP_HOST is set, sign-in codes are written to $DATA/mail.log
+# Zoho Mail (India): host smtppro.zoho.in, port 465, security ssl, an app-specific password.
+>>>>>>> daa40cdce075c66eaf0a823e7c6a22276621e072
 SMTP_HOST=
 SMTP_PORT=465
 SMTP_SECURITY=ssl
 SMTP_USERNAME=
 SMTP_PASSWORD=
+<<<<<<< HEAD
 CONF
 else
   step "Keeping existing configuration in $ENVFILE"
+=======
+SMTP_FROM="Onespace <you@yourcompany.com>"
+CONF
+else
+  step "Keeping existing configuration in $ENVFILE"
+  if [[ -n "$DOMAIN" ]]; then sed -i 's/^ONESPACE_COOKIE_SECURE=.*/ONESPACE_COOKIE_SECURE=1/' "$ENVFILE"; fi
+>>>>>>> daa40cdce075c66eaf0a823e7c6a22276621e072
 fi
 chown root:onespace "$ENVFILE"; chmod 640 "$ENVFILE"
 
@@ -133,6 +151,7 @@ if [[ -n "$DOMAIN" ]]; then
   else
     CONTACT="${CERT_EMAIL:-$ADMIN_EMAIL}"
     if [[ -n "$CONTACT" ]]; then ACCOUNT=(-m "$CONTACT"); else ACCOUNT=(--register-unsafely-without-email); fi
+<<<<<<< HEAD
     if certbot --nginx -d "$DOMAIN" --redirect --non-interactive --agree-tos "${ACCOUNT[@]}"; then
       # Secure cookies only once HTTPS really works; over plain HTTP browsers would drop them.
       sed -i 's/^ONESPACE_COOKIE_SECURE=.*/ONESPACE_COOKIE_SECURE=1/' "$ENVFILE"
@@ -140,6 +159,9 @@ if [[ -n "$DOMAIN" ]]; then
     else
       echo "WARNING: certbot could not issue a certificate. The site stays on HTTP; fix the cause above and run this script again."
     fi
+=======
+    certbot --nginx -d "$DOMAIN" --redirect --non-interactive --agree-tos "${ACCOUNT[@]}"
+>>>>>>> daa40cdce075c66eaf0a823e7c6a22276621e072
   fi
 fi
 
@@ -161,8 +183,13 @@ Onespace is running.
   Mobile app:      set EXPO_PUBLIC_API_URL=$URL (or tap "Server · Change" on the sign-in screen)
 
 Sign in with: $(grep '^ONESPACE_ADMIN_EMAIL=' "$ENVFILE" | cut -d= -f2)
+<<<<<<< HEAD
 Until email is configured, read the code with:  tail -n 8 $DATA/mail.log
 Configure email:  nano $ENVFILE   then   systemctl restart onespace
 Test email:       onespace-cli test-email --to you@company.com
+=======
+Until SMTP is configured, read the code with:  tail -n 5 $DATA/mail.log
+Configure email:  nano $ENVFILE   then   systemctl restart onespace
+>>>>>>> daa40cdce075c66eaf0a823e7c6a22276621e072
 Logs:             journalctl -u onespace -f
 DONE
