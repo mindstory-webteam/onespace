@@ -1,0 +1,28 @@
+[Unit]
+Description=Onespace API and web dashboard
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=onespace
+Group=onespace
+WorkingDirectory=/opt/onespace/backend
+EnvironmentFile=/etc/onespace/onespace.env
+# One worker on purpose: SQLite writes are serialized inside one process and the
+# background job runner must run once. --proxy-headers gives the API the real client IP
+# from nginx (used by sign-in rate limits).
+ExecStart=/opt/onespace/backend/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1 --proxy-headers --forwarded-allow-ips 127.0.0.1
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/onespace
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+
+[Install]
+WantedBy=multi-user.target
