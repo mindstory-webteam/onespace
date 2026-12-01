@@ -1,0 +1,209 @@
+"""SQLite storage. One shared connection guarded by a lock: every API request runs as one
+serialized transaction, which replaces the MySQL GET_LOCK() calls the plugin used."""
+import json
+import sqlite3
+import threading
+
+from . import config
+
+lock = threading.RLock()
+_conn: sqlite3.Connection | None = None
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS users (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  name TEXT NOT NULL,
+  roles TEXT NOT NULL DEFAULT '[]',
+  is_owner INTEGER NOT NULL DEFAULT 0,
+  client_id INTEGER NOT NULL DEFAULT 0,
+  daily_hours REAL NOT NULL DEFAULT 8,
+  verified_email TEXT NOT NULL DEFAULT '',
+  verified_at TEXT NOT NULL DEFAULT '',
+  phone TEXT NOT NULL DEFAULT '',
+  job_title TEXT NOT NULL DEFAULT '',
+  photo_id INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS sessions (
+  token TEXT PRIMARY KEY,
+  user_id INTEGER NOT NULL,
+  csrf TEXT NOT NULL,
+  expires INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS options (
+  name TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS media (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL,
+  name TEXT NOT NULL,
+  mime TEXT NOT NULL,
+  bytes BLOB NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS files (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  task_id INTEGER NOT NULL,
+  name TEXT NOT NULL,
+  mime TEXT NOT NULL,
+  bytes BLOB NOT NULL,
+  created_by INTEGER NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS files_task ON files(task_id);
+CREATE TABLE IF NOT EXISTS auth (
+  token TEXT PRIMARY KEY,
+  payload TEXT NOT NULL,
+  expires INTEGER NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS records (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  type TEXT NOT NULL,
+  client_id INTEGER NOT NULL DEFAULT 0,
+  project_id INTEGER NOT NULL DEFAULT 0,
+  assigned_to INTEGER NOT NULL DEFAULT 0,
+  title TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'draft',
+  visible INTEGER NOT NULL DEFAULT 0,
+  due_date TEXT DEFAULT NULL,
+  data TEXT NOT NULL,
+  version INTEGER NOT NULL DEFAULT 1,
+  created_by INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  unique_key TEXT DEFAULT NULL UNIQUE
+);
+CREATE INDEX IF NOT EXISTS records_scope ON records(type, client_id, status);
+CREATE TABLE IF NOT EXISTS ledger (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  client_id INTEGER NOT NULL,
+  campaign_id INTEGER NOT NULL DEFAULT 0,
+  kind TEXT NOT NULL,
+  amount_minor INTEGER NOT NULL,
+  currency TEXT NOT NULL,
+  entry_date TEXT NOT NULL,
+  note TEXT NOT NULL,
+  external_id TEXT NOT NULL UNIQUE,
+  reversal_of INTEGER DEFAULT NULL UNIQUE,
+  created_by INTEGER NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS time (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL,
+  task_id INTEGER NOT NULL,
+  step_id TEXT NOT NULL DEFAULT '',
+  minutes INTEGER NOT NULL,
+  work_date TEXT NOT NULL,
+  note TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS timers (
+  user_id INTEGER PRIMARY KEY,
+  task_id INTEGER NOT NULL,
+  started_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS audit (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  actor_id INTEGER NOT NULL,
+  action TEXT NOT NULL,
+  record_id INTEGER NOT NULL DEFAULT 0,
+  detail TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS jobs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  unique_key TEXT NOT NULL UNIQUE,
+  payload TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending',
+  attempts INTEGER NOT NULL DEFAULT 0,
+  next_at TEXT NOT NULL,
+  last_error TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL
+);
+"""
+
+
+def conn() -> sqlite3.Connection:
+    global _conn
+    if _conn is None:
+        config.DATA_DIR.mkdir(parents=True, exist_ok=True)
+        config.DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+        c = sqlite3.connect(str(config.DB_PATH), check_same_thread=False, isolation_level=None)
+        c.row_factory = sqlite3.Row
+        c.execute("PRAGMA journal_mode=WAL")
+        c.execute("PRAGMA foreign_keys=ON")
+        c.executescript(SCHEMA)
+        _conn = c
+    return _conn
+
+
+def reset_connection():
+    """Close the connection (used by tests that switch database files)."""
+    global _conn
+    if _conn is not None:
+        _conn.close()
+    _conn = None
+
+
+def q(sql: str, params=()) -> list[dict]:
+    return [dict(r) for r in conn().execute(sql, params).fetchall()]
+
+
+def one(sql: str, params=()) -> dict | None:
+    r = conn().execute(sql, params).fetchone()
+    return dict(r) if r else None
+
+
+def val(sql: str, params=()):
+    r = conn().execute(sql, params).fetchone()
+    return r[0] if r else None
+
+
+def run(sql: str, params=()) -> sqlite3.Cursor:
+    return conn().execute(sql, params)
+
+
+def insert(table: str, row: dict) -> int:
+    cols = ",".join(row)
+    marks = ",".join("?" for _ in row)
+    return conn().execute(f"INSERT INTO {table} ({cols}) VALUES ({marks})", tuple(row.values())).lastrowid
+
+
+def get_option(name: str, default=None):
+    v = val("SELECT value FROM options WHERE name=?", (name,))
+    return default if v is None else json.loads(v)
+
+
+def update_option(name: str, value) -> None:
+    run("INSERT INTO options(name,value) VALUES(?,?) ON CONFLICT(name) DO UPDATE SET value=excluded.value",
+        (name, json.dumps(value, ensure_ascii=False)))
+
+
+def delete_option(name: str) -> None:
+    run("DELETE FROM options WHERE name=?", (name,))
+
+
+class transaction:
+    """Serialize a unit of work: take the global lock, BEGIN, COMMIT or ROLLBACK."""
+
+    def __enter__(self):
+        lock.acquire()
+        try:
+            conn().execute("BEGIN IMMEDIATE")
+        except Exception:
+            lock.release()
+            raise
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        from .util import KeepChanges
+        try:
+            keep = exc_type is None or (isinstance(exc, KeepChanges))
+            conn().execute("COMMIT" if keep else "ROLLBACK")
+        finally:
+            lock.release()
+        return False

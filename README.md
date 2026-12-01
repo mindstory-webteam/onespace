@@ -1,1 +1,539 @@
-# onespace
+# Onespace 0.4.0 — Python API + React web + React Native mobile
+
+Onespace is an agency workspace for clients, engagements, deliverables, approvals, agreements, client funds, time, monthly billing, reports and a client portal. This project is the **WordPress plugin rebuilt as a Python API with two front ends**:
+
+| Part | Technology | Folder |
+|---|---|---|
+| API backend | Python 3.10+, FastAPI, Uvicorn, SQLite | `backend/` |
+| Web frontend | React 18, Vite 5 | `frontend/` |
+| Mobile app (Android & iOS) | React Native, Expo SDK 58, Expo Router | `mobile/` — see [mobile/README.md](mobile/README.md) |
+| API reference | Markdown + live OpenAPI at `/api/docs` | [docs/API.md](docs/API.md) |
+
+The frontend keeps the original design. It uses the plugin's `app.css` unchanged, with the same markup, class names, logo and favicon, so every screen looks as it did before. The mobile app follows the same design system (colours, type, badges, cards) adapted for phones; its approved designs are at https://claude.ai/artifact/1yoWvms6xjgJWvNLwnS4Vi.
+
+---
+
+## Contents
+
+1. [How it fits together](#1-how-it-fits-together)
+2. [Project files](#2-project-files)
+3. [Requirements](#3-requirements)
+4. [Quick start (copy and paste)](#4-quick-start-copy-and-paste)
+5. [Step-by-step installation](#5-step-by-step-installation)
+6. [Running the project](#6-running-the-project)
+7. [First sign-in](#7-first-sign-in)
+8. [Sample data and command-line tools](#8-sample-data-and-command-line-tools)
+9. [Configuration reference](#9-configuration-reference)
+10. [Email (SMTP) setup](#10-email-smtp-setup)
+11. [Database](#11-database)
+12. [Roles and permissions](#12-roles-and-permissions)
+13. [API reference](#13-api-reference)
+14. [Testing](#14-testing)
+15. [Deploying to a server](#15-deploying-to-a-server)
+16. [Updating](#16-updating)
+17. [Differences from the WordPress plugin](#17-differences-from-the-wordpress-plugin)
+18. [Troubleshooting](#18-troubleshooting)
+19. [Mobile app (Android & iOS)](#19-mobile-app-android--ios)
+
+---
+
+## 1. How it fits together
+
+```
+ Browser ──► React app (frontend)
+              │  every request goes to /api/...  (same origin, session cookie + CSRF header)
+              ▼
+            FastAPI (backend/app/main.py)
+              │  permissions, workflows, validation (policy.py, workflow.py, delivery.py, ...)
+              ▼
+            SQLite database  backend/data/onespace.sqlite3
+```
+
+- **Development:** two processes. Vite serves React on port **5173** and forwards `/api` to FastAPI on port **8000**.
+- **Single-server / production:** build React once (`npm run build`). FastAPI then serves the built app and the API together on port **8000**.
+
+---
+
+## 2. Project files
+
+```
+onespace-app/
+├── README.md                      this guide
+├── .gitignore
+├── backend/
+│   ├── requirements.txt           pinned Python dependencies
+│   ├── .env.example               configuration template (copy to .env)
+│   ├── app/
+│   │   ├── __init__.py            version number
+│   │   ├── main.py                FastAPI app: every /api route, cookies, CSRF, background worker, serves the built frontend
+│   │   ├── config.py              reads .env (data folder, secret key, SMTP, cookies, worker interval)
+│   │   ├── db.py                  SQLite schema (all tables), connection, transactions
+│   │   ├── security.py            users, roles → capabilities, sessions
+│   │   ├── auth.py                email one-time-code sign-in and rate limits
+│   │   ├── policy.py              who can read/write which records and fields; client portal rules
+│   │   ├── store.py               records, settings, audit trail, client duplicate rules
+│   │   ├── api_core.py            bootstrap, record save, client decisions, ledger, time, timer, people, settings, report snapshots
+│   │   ├── workflow.py            named sequential approvals, agreement templates, revisions
+│   │   ├── delivery.py            delivery plans, working calendar, step handovers, evidence, screenshots, WPD, monthly slots
+│   │   ├── automation.py          automation rules, job queue, webhooks, encrypted credentials
+│   │   ├── account.py             profile, profile photo, email change, monthly billing, audit list
+│   │   ├── images.py              JPEG/PNG/WebP validation for uploads
+│   │   ├── mailer.py              SMTP sending, or console + data/mail.log when SMTP is off
+│   │   └── cli.py                 command-line tools (create-admin, seed-demo, tick, list-users)
+│   └── tests/
+│       ├── conftest.py            isolated temporary database for tests
+│       └── test_api.py            end-to-end API test suite
+└── frontend/
+    ├── package.json               React/Vite dependencies and scripts
+    ├── package-lock.json          exact dependency versions
+    ├── vite.config.js             dev server (port 5173) and /api proxy to the backend
+    ├── index.html                 page shell (title, favicon, #app)
+    ├── public/favicon.svg
+    └── src/
+        ├── main.jsx               starts React
+        ├── App.jsx                sign-in gate, sidebar, top bar, #hash routing, dialogs, toasts
+        ├── Login.jsx              email code sign-in page
+        ├── ui.jsx                 shared building blocks (badges, buttons, stats, inputs, forms)
+        ├── actions.jsx            functions that open dialogs
+        ├── app.css                the original Onespace stylesheet (unchanged)
+        ├── mindstory-logo.png
+        ├── lib/api.js             API client (cookies, CSRF, uploads)
+        ├── lib/format.js          dates, money, labels, form helpers, CSV export
+        ├── pages/                 Home, Clients, Work, Records (Performance/Agreements/Reports), Funds,
+        │                          People (People/Time), Settings, Approvals, Billing, Profile, Audit, Common
+        ├── dialogs/               Details, RecordEditor, Misc (people/funds/time/workflow/flows/templates/billing),
+        │                          AgreementPreview
+        └── delivery/              Pages (My work, Monthly delivery, Needs attention), Detail, Dialogs
+```
+
+Folders created when you install or run: `backend/.venv/` (Python packages), `backend/data/` (database, `secret.key`, `mail.log`), `frontend/node_modules/` (JavaScript packages) and `frontend/dist/` (built app). Do not edit or share these.
+
+---
+
+## 3. Requirements
+
+| Tool | Version | How to check | Download |
+|---|---|---|---|
+| Python | 3.10 – 3.13 | `python --version` (Windows) / `python3 --version` (macOS, Linux) | https://www.python.org/downloads/ |
+| Node.js | 18 or newer (LTS recommended) | `node --version` | https://nodejs.org/ |
+| npm | comes with Node.js | `npm --version` | — |
+
+- **Windows:** in the Python installer, tick **"Add python.exe to PATH"**.
+- **Linux (Debian/Ubuntu):** also install the venv module with `sudo apt install python3-venv`.
+- You do not need a database server, PHP or WordPress.
+
+---
+
+## 4. Quick start (copy and paste)
+
+Unzip the project, open a terminal in the `onespace-app` folder, and run the block for your system.
+
+**macOS / Linux**
+```bash
+cd backend
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
+uvicorn app.main:app --reload --port 8000
+```
+Open a **second** terminal in `onespace-app`:
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+**Windows (PowerShell)**
+```powershell
+cd backend
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+copy .env.example .env
+uvicorn app.main:app --reload --port 8000
+```
+Open a **second** PowerShell window in `onespace-app`:
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+
+Then open **http://localhost:5173** and follow [First sign-in](#7-first-sign-in).
+
+---
+
+## 5. Step-by-step installation
+
+### 5.1 Backend
+
+1. Open a terminal and go to the backend folder:
+   ```
+   cd path/to/onespace-app/backend
+   ```
+2. Create a virtual environment, which keeps this project's Python packages separate:
+   - macOS / Linux: `python3 -m venv .venv`
+   - Windows: `python -m venv .venv`
+3. Activate it. You must do this in every new terminal before running backend commands. Your prompt then shows `(.venv)`:
+   - macOS / Linux: `source .venv/bin/activate`
+   - Windows PowerShell: `.venv\Scripts\Activate.ps1`
+   - Windows Command Prompt: `.venv\Scripts\activate.bat`
+
+   If PowerShell refuses to run the script, run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once, answer `Y`, and try again.
+4. Install the dependencies:
+   ```
+   pip install -r requirements.txt
+   ```
+   This installs fastapi 0.115.6, uvicorn 0.32.1, python-multipart, httpx, cryptography, pillow, tzdata, python-dotenv and pytest.
+5. Create your configuration file:
+   - macOS / Linux: `cp .env.example .env`
+   - Windows: `copy .env.example .env`
+6. Open `.env` in a text editor and set `ONESPACE_ADMIN_EMAIL` to the email you want to sign in with. Every other value can stay as it is for local use. See [Configuration reference](#9-configuration-reference).
+
+### 5.2 Frontend
+
+1. Open a second terminal and go to the frontend folder:
+   ```
+   cd path/to/onespace-app/frontend
+   ```
+2. Install the dependencies (react 18.3.1, react-dom, vite 5.4.11, @vitejs/plugin-react):
+   ```
+   npm install
+   ```
+
+---
+
+## 6. Running the project
+
+### 6.1 Development mode (recommended while working on it)
+
+| Terminal | Folder | Command |
+|---|---|---|
+| 1 | `backend/` (venv activated) | `uvicorn app.main:app --reload --port 8000` |
+| 2 | `frontend/` | `npm run dev` |
+
+Open **http://localhost:5173**. Changes to React files reload the page instantly, and changes to Python files restart the backend automatically (`--reload`).
+
+To stop either one, press `Ctrl + C` in its terminal.
+
+### 6.2 Single-server mode (one port, like production)
+
+```bash
+cd frontend
+npm run build                    # creates frontend/dist
+cd ../backend
+# activate the venv as in 5.1 step 3, then:
+uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+Open **http://localhost:8000**. FastAPI serves the React app and the API together.
+
+Build the frontend **before** starting the backend. The backend only serves `frontend/dist` if it exists when it starts. After a new build, restart the backend.
+
+### 6.3 Useful addresses
+
+| Address | What it is |
+|---|---|
+| http://localhost:5173 | React app (development mode) |
+| http://localhost:8000 | React app + API (single-server mode) |
+| http://localhost:8000/api/health | Backend health check: `{"ok":true,"version":"0.4.0"}` |
+| http://localhost:8000/api/docs | Interactive API documentation (Swagger UI) |
+
+---
+
+## 7. First sign-in
+
+1. The first time the backend starts, it creates the **owner administrator** from `ONESPACE_ADMIN_EMAIL` (default `admin@onespace.local`). The terminal shows:
+   ```
+   [onespace] Created the first administrator: admin@onespace.local
+   ```
+2. On the sign-in page, type that email and click **Send sign-in code**.
+3. Until SMTP is configured, the email is **printed in the backend terminal** and also appended to `backend/data/mail.log`:
+   ```
+   ================================================================
+   EMAIL (not sent: SMTP_HOST is empty)
+   To: admin@onespace.local
+   Subject: Your Onespace sign-in code
+
+   Your Onespace code is: 482913
+   ```
+4. Type the 6-digit code into the page and click **Verify & sign in**.
+
+Codes expire after 10 minutes and work once. You can request one code per email per minute, and six per hour. These limits come from the original plugin.
+
+To add people, go to **People → + Add person**. Each person signs in the same way with their own email. Client portal users also need **Portal access: Active** on their client's profile.
+
+---
+
+## 8. Sample data and command-line tools
+
+Run these in `backend/` with the virtual environment activated.
+
+| Command | What it does |
+|---|---|
+| `python -m app.cli seed-demo` | Loads sample data into a database **without clients**: 3 clients, engagements, 8 deliverables (one planned and released), 2 campaigns, a sent agreement, a published report, funds, time entries, approval routes and 4 people |
+| `python -m app.cli create-admin --email you@agency.com --name "Your Name"` | Creates an owner administrator, or promotes an existing account |
+| `python -m app.cli list-users` | Lists all accounts and their roles |
+| `python -m app.cli tick` | Runs the background jobs now: retainer slot preparation, overdue checks and automation jobs |
+
+Sample accounts created by `seed-demo` (codes appear in the backend terminal):
+
+| Email | Role |
+|---|---|
+| `anna@example.test` | Team member (has a released delivery step in **My work**) |
+| `rohan@example.test` | Account / project manager (first agreement approver) |
+| `neel@example.test` | Team member |
+| `mira@example.test` | Client portal user for **Aster Living** |
+
+---
+
+## 9. Configuration reference
+
+All settings live in `backend/.env`. Restart the backend after changing it.
+
+| Setting | Default | Purpose |
+|---|---|---|
+| `ONESPACE_DATA_DIR` | `./data` | Folder for the database, `secret.key` and `mail.log`. Relative to `backend/` |
+| `ONESPACE_SECRET_KEY` | *(empty)* | Signs sessions, hashes codes and encrypts integration tokens. If empty, a random key is generated once and kept in `data/secret.key`. Keep it stable: changing it signs everyone out and makes saved integration tokens unreadable |
+| `ONESPACE_ADMIN_EMAIL` | `admin@onespace.local` | Owner administrator created on first start (only when no users exist) |
+| `ONESPACE_ADMIN_NAME` | `Administrator` | Display name of that administrator |
+| `SMTP_HOST` | *(empty)* | Mail server. Empty means emails are printed to the console instead of sent |
+| `SMTP_PORT` | `587` | Mail server port |
+| `SMTP_USERNAME` / `SMTP_PASSWORD` | *(empty)* | Mail server login |
+| `SMTP_FROM` | `Onespace <no-reply@onespace.local>` | Sender shown on emails |
+| `SMTP_SECURITY` | `starttls` | `starttls` (port 587), `ssl` (port 465) or `none` |
+| `ONESPACE_COOKIE_SECURE` | `0` | Set to `1` when the site is served over HTTPS |
+| `ONESPACE_CORS_ORIGINS` | *(empty)* | Comma-separated origins allowed to call the API from another domain. Not needed with the Vite proxy or single-server mode |
+| `ONESPACE_TICK_SECONDS` | `3600` | How often the background worker runs (retainer slots, overdue checks, automation jobs). `0` turns it off |
+
+Frontend setting (optional): when starting the dev server, `ONESPACE_API_URL` points the `/api` proxy at a backend on another address. The default is `http://127.0.0.1:8000`.
+- macOS / Linux: `ONESPACE_API_URL=http://127.0.0.1:8001 npm run dev`
+- Windows PowerShell: `$env:ONESPACE_API_URL="http://127.0.0.1:8001"; npm run dev`
+
+---
+
+## 10. Email (SMTP) setup
+
+Fill in the SMTP lines in `backend/.env` and restart the backend. Examples:
+
+**Gmail / Google Workspace.** Create an App Password under Google Account → Security → 2-Step Verification → App passwords.
+```
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_SECURITY=starttls
+SMTP_USERNAME=you@gmail.com
+SMTP_PASSWORD=your-16-character-app-password
+SMTP_FROM=Onespace <you@gmail.com>
+```
+
+**Microsoft 365 / Outlook**
+```
+SMTP_HOST=smtp.office365.com
+SMTP_PORT=587
+SMTP_SECURITY=starttls
+SMTP_USERNAME=you@yourdomain.com
+SMTP_PASSWORD=your-password
+SMTP_FROM=Onespace <you@yourdomain.com>
+```
+
+**Local mail catcher (Mailpit or MailHog) for testing**
+```
+SMTP_HOST=127.0.0.1
+SMTP_PORT=1025
+SMTP_SECURITY=none
+```
+
+If sending fails, the reason is logged in the backend terminal. Sign-in still shows the standard message, so it doesn't reveal which emails have accounts.
+
+---
+
+## 11. Database
+
+- **Engine:** SQLite. The file is `backend/data/onespace.sqlite3`, created automatically, in WAL mode. Nothing to install.
+- **Tables** (created on first start; defined in `backend/app/db.py`):
+
+| Table | Holds |
+|---|---|
+| `users` | People, roles, linked client, capacity, verified email, phone, job title, photo |
+| `sessions` | Signed-in browser sessions (hashed tokens, CSRF tokens, expiry) |
+| `auth` | Pending sign-in / email-change codes and rate-limit counters |
+| `records` | Clients, engagements (projects/retainers), deliverables, campaigns, agreements, reports, automations, connections. Versioned, details stored as JSON |
+| `ledger` | Client funds: deposits, spend, tax, refunds, reversals (amounts in minor units) |
+| `time`, `timers` | Logged time and running timers |
+| `audit` | Audit trail of every change, sign-in and sign-out |
+| `jobs` | Automation job queue |
+| `files` | Evidence screenshots (stored in the database) |
+| `media` | Profile photos |
+| `options` | Agency settings, approval flows, agreement templates, delivery workflows and calendar |
+
+- **Backup:** stop the backend and copy the whole `backend/data/` folder.
+- **Restore:** stop the backend and put the copied `data/` folder back.
+- **Start fresh:** stop the backend and delete `backend/data/onespace.sqlite3`, `onespace.sqlite3-wal` and `onespace.sqlite3-shm`. Keep `secret.key` if you want existing integration tokens to stay readable.
+
+---
+
+## 12. Roles and permissions
+
+| Role | Can do |
+|---|---|
+| **Owner administrator** (first admin) | Everything; cannot be edited from the People screen |
+| **Agency administrator** | Everything: clients, delivery, funds, billing, people, settings, audit trail, automations, integrations |
+| **Account / project manager** | Manage clients, engagements, deliverables, plans, releases, agreements and reports; approve when named in an approval flow |
+| **Finance** | Client funds ledger, monthly billing, agreements and reports; read clients, engagements and campaigns |
+| **Team member** | See and work on assigned deliverables and steps, log time; no fees, money or settings |
+| **Client** | Client portal only: their own shared records, approve work, accept or request changes to agreements, view published reports and (if enabled) funds |
+
+Approvals follow the named people configured in **Settings → Approval flows**. Client approval is only recorded through the client portal.
+
+---
+
+## 13. API reference
+
+All endpoints are under `/api`. Apart from sign-in and health, they need either a signed-in session cookie (`onespace_session`, web) or an `Authorization: Bearer <token>` header (mobile; obtained from `/api/auth/verify` with `"client": "mobile"`, no CSRF header needed). Full details: [docs/API.md](docs/API.md). Every `POST` must also send the header `X-CSRF-Token` with the `csrf` value returned by `GET /api/bootstrap`. Errors return `{"code": "...", "message": "...", "data": {"status": 4xx}}`. Full interactive documentation is at `/api/docs`.
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/api/health` | Health check |
+| POST | `/api/auth/request` | Request a sign-in code `{email}` |
+| POST | `/api/auth/verify` | Verify `{challenge, code}`; sets the session cookie. With `client: "mobile"` returns `{token, expires_in, user}` instead |
+| POST | `/api/auth/logout` | Sign out |
+| GET | `/api/bootstrap` | Everything the signed-in user may see: user, permissions, records, team, ledger, time, timer, settings, jobs, audit, delivery config, profile, approval flows, templates, csrf |
+| POST | `/api/records` | Create a record `{type, title, client_id, project_id, assigned_to, status, due_date, visible, data}` |
+| POST | `/api/records/{id}` | Update a record (include `version`) |
+| POST | `/api/records/{id}/decision` | Client portal decision `{version, decision: approve|changes, name, feedback}` |
+| POST | `/api/workflow/{id}` | Approval workflow `{version, action: submit|approve|changes|withdraw|reopen|share|activate|publish|revise, note}` |
+| POST | `/api/approval-flows` | Save named approval routes |
+| POST | `/api/templates` | Save an agreement template |
+| POST | `/api/templates/render` | Fill a template `{id, variables}` |
+| POST | `/api/ledger` | Funds entry `{client_id, kind, amount_minor, entry_date, external_id, campaign_id, note}` |
+| POST | `/api/ledger/{id}/reverse` | Reverse an entry `{note}` |
+| POST | `/api/time` | Log time `{task_id, minutes, work_date, note, step_id}` |
+| POST | `/api/timer` | Timer `{action: start|stop|discard, task_id}` |
+| POST | `/api/team` | Add or edit a person `{id, name, email, role, client_id, capacity, send_invite}` |
+| POST | `/api/settings` | Agency settings `{agency, currency, timezone, daily_hours, deliverable_types}` |
+| POST | `/api/retainers/run` | Prepare this month's retainer slots |
+| POST | `/api/automations/run` | Run pending automation jobs now |
+| POST | `/api/connections/{id}/test` | Test an integration endpoint |
+| POST | `/api/profile` | Update own profile `{name, phone, job_title}` |
+| POST | `/api/profile/photo` | Upload profile photo (multipart field `photo`) |
+| POST | `/api/profile/email` | Change sign-in email `{action: request|verify, email, code}` |
+| GET | `/api/media/{id}` | Profile photo image |
+| GET | `/api/billing?month=YYYY-MM&client_id=` | Monthly billing rows |
+| POST | `/api/billing/{id}` | Update invoice tracking `{version, invoice_status, invoice_reference, billing_note}` |
+| GET | `/api/audit?page=&actor=&from=&to=` | Audit trail (administrators) |
+| GET / POST | `/api/delivery/config` | Delivery workflows and working calendar |
+| POST | `/api/delivery/generate` | Prepare monthly slots `{month, project_id}` |
+| POST | `/api/delivery/report-preview` | Preview report evidence `{client_id, project_id, period_start, period_end}` |
+| POST | `/api/delivery/{id}/plan` | Preview (`confirm` false) or save (`confirm` true + `preview_hash`) a delivery plan |
+| POST | `/api/delivery/{id}/action` | `release`, `start`, `finish_step`, `return_step`, `block`, `unblock`, `evidence`, `complete` |
+| POST | `/api/delivery/{id}/evidence` | Upload a screenshot (multipart field `file`) |
+| GET | `/api/delivery/files/{id}` | Screenshot image (permission-checked) |
+
+---
+
+## 14. Testing
+
+Backend test suite (uses its own temporary database, so your data is untouched):
+
+```bash
+cd backend
+# activate the venv, then:
+python -m pytest -q
+```
+
+Expected result: `24 passed`. The 24 scenarios (about 110 checks) cover: anonymous access, CSRF, people, client duplicate rules, validation and optimistic locking, approval flows, engagement activation, retainer generation, member restrictions, delivery planning and steps, internal approval and sharing, client sign-in codes (wrong code, replay, browser binding), client decisions, evidence upload and completion, report snapshots and screenshot privacy, the agreement lifecycle and WPD, ledger rules, time and timers, billing, connection encryption, automations, delivery config validation, profile photo and email change, the audit trail and logout.
+
+Frontend build check:
+
+```bash
+cd frontend
+npm run build
+```
+
+Expected result: `✓ built in ...` with no errors.
+
+---
+
+## 15. Deploying to a server
+
+A ready-made deployment kit for Ubuntu servers (tested for the DigitalOcean droplet 64.227.171.209) is in [`deploy/`](deploy/DEPLOY.md). From the extracted project folder on the server:
+
+```bash
+sudo bash deploy/setup.sh --admin-email web@mindstory.in --admin-name "Mindstory Admin"
+# later, with a domain pointed at the server (adds free HTTPS):
+sudo bash deploy/setup.sh --domain onespace.mindstory.in --admin-email web@mindstory.in
+```
+
+It installs Python, nginx and the firewall, runs the API as a systemd service (one worker, on 127.0.0.1:8000, with the real client IP passed through from nginx), serves the web dashboard, keeps configuration in `/etc/onespace/onespace.env` and data in `/var/lib/onespace`, and backs the database up daily. Full step-by-step instructions, email setup, HTTPS, restore and troubleshooting: [deploy/DEPLOY.md](deploy/DEPLOY.md).
+
+Other servers: run the backend with one worker behind any HTTPS reverse proxy, as `deploy/onespace.service` and `deploy/nginx-onespace.conf` show, set `ONESPACE_COOKIE_SECURE=1` once HTTPS is on, and back up the data folder.
+
+---
+
+## 16. Updating
+
+On a server installed with the kit: upload and extract the new release, then run `sudo bash deploy/update.sh` from it. It backs up the database, replaces the code, reinstalls dependencies and restarts; configuration and data are kept.
+
+Manual installs:
+
+1. Stop the backend and back up `backend/data/`.
+2. Replace everything **except** `backend/data/` and `backend/.env` with the new release.
+3. `pip install -r requirements.txt` in the backend venv; `npm install && npm run build` in `frontend/` for single-server mode.
+4. Start the backend again. Missing tables are created automatically.
+
+---
+
+## 17. Differences from the WordPress plugin
+
+- **Sign-in:** email one-time codes, as before. WordPress password sign-in (`wp-login.php`) no longer exists; add administrators with `python -m app.cli create-admin`.
+- **Features that needed a configured WordPress server now work locally:** sign-in and verification emails (console or SMTP), profile photo and screenshot uploads, integration tests, automations (hourly worker or **Run pending jobs**), **Print / save PDF** and **Export CSV**.
+- **Updates:** WordPress plugin ZIP updates and the signed update feed don't apply. Settings → Updates explains how to update this app (section 16).
+- **People:** the optional invite checkbox now sends a sign-in invitation email instead of a WordPress password email.
+- **Wording:** a few lines of on-screen text that mentioned WordPress now describe this app. Layout and styling are unchanged.
+- **Database:** SQLite replaces MySQL/MariaDB. Data from an existing WordPress install isn't migrated automatically.
+
+---
+
+## 18. Troubleshooting
+
+| Problem | Cause and fix |
+|---|---|
+| `python` or `python3` not found | Install Python 3.10+. On Windows tick "Add python.exe to PATH", or use `py -3` instead of `python` |
+| `No module named venv` / `ensurepip is not available` (Linux) | `sudo apt install python3-venv`, then create the venv again |
+| `uvicorn: command not found` / `not recognized` | The virtual environment is not activated. Activate it (section 5.1 step 3), or run `python -m uvicorn app.main:app --reload --port 8000` |
+| PowerShell: "running scripts is disabled" | `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`, then activate again |
+| `pip install` fails building pillow or cryptography | Upgrade pip first: `python -m pip install --upgrade pip`, then retry. Use Python 3.10–3.13 |
+| `npm` not found | Install Node.js LTS and open a new terminal |
+| Page says **"Onespace could not open"** | The backend isn't running or isn't on port 8000. Start it and reload. Check http://localhost:8000/api/health |
+| No sign-in code arrives | Without SMTP the code is in the backend terminal and `backend/data/mail.log`. If you requested twice within a minute, wait a minute and request again (max 6 per hour per email) |
+| "The code is invalid or expired" | Use the newest code, within 10 minutes, in the same browser tab that requested it. After 5 wrong attempts, request a new code |
+| A client user can't sign in or sees "Portal access" | On the client's profile set **Portal access: Active** and the client status **Active**. The person must have the Client role linked to that client |
+| "Your session expired. Reload the page" | The CSRF token changed (for example after signing in elsewhere). Reload the page |
+| `Address already in use` (port 8000 or 5173) | Another program is using the port. Stop it, or run the backend with `--port 8001` and start the frontend with `ONESPACE_API_URL=http://127.0.0.1:8001 npm run dev` |
+| Single-server mode shows `{"detail":"Not Found"}` at `/` | `frontend/dist` didn't exist when the backend started. Run `npm run build`, then restart the backend |
+| Integration test says "Private network addresses are blocked" | Connections must use a public HTTPS address; localhost and private IPs are refused on purpose |
+| "Credential cannot be decrypted" | The secret key changed. Edit the connection and enter the token again |
+| "Currency is locked after financial records are created" | Intended: the currency can only change before any funds, engagements or agreements exist |
+| Start again with an empty database | Stop the backend and delete `backend/data/onespace.sqlite3*` |
+
+---
+
+## 19. Mobile app (Android & iOS)
+
+The `mobile/` folder is a complete React Native (Expo) app for agency staff and clients, using the same API, accounts and permissions. Full instructions, including Android and iOS store builds, are in [mobile/README.md](mobile/README.md). Short version:
+
+```bash
+# 1. backend reachable from the phone
+cd backend && source .venv/bin/activate        # Windows: .venv\Scripts\activate
+uvicorn app.main:app --host 0.0.0.0 --port 8000
+
+# 2. app
+cd mobile
+npm install
+cp .env.example .env    # set EXPO_PUBLIC_API_URL=http://<your-LAN-IP>:8000
+npx expo start          # scan the QR code with Expo Go
+```
+
+Release builds: `npx eas-cli@latest build --platform android --profile production` and `npx eas-cli@latest build --platform ios --profile production` (set your HTTPS server in `mobile/eas.json` first).
+

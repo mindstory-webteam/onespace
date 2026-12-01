@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Runs the Onespace command-line tools with the server configuration, as the service user.
+#   onespace-cli create-admin --email you@company.com --name "Your Name"
+#   onespace-cli list-users | onespace-cli tick | onespace-cli seed-demo
+set -euo pipefail
+cd /opt/onespace/backend
+set -a; source /etc/onespace/onespace.env; set +a
+exec runuser -u onespace --preserve-environment -- /opt/onespace/backend/.venv/bin/python -m app.cli "$@"

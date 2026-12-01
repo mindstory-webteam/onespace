@@ -1,0 +1,52 @@
+{
+  "expo": {
+    "name": "Onespace",
+    "slug": "onespace",
+    "version": "0.4.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "in.mindstory.onespace",
+      "buildNumber": "1"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#F8F4EF",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "package": "in.mindstory.onespace",
+      "versionCode": 1
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-status-bar",
+      "expo-secure-store",
+      "expo-sharing",
+      "expo-font",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Onespace uses your photos to upload a profile picture or delivery evidence.",
+          "cameraPermission": "Onespace uses the camera to capture delivery evidence and profile photos."
+        }
+      ]
+    ],
+    "scheme": "onespace",
+    "backgroundColor": "#f8f7f5",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#f8f4ef"
+    },
+    "experiments": {
+      "typedRoutes": false
+    }
+  }
+}
