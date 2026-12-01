@@ -1,0 +1,7 @@
+/* Demo sign-in additions. Kept separate so the original app.css stays unchanged. */
+.demo-banner{display:flex;gap:10px;align-items:flex-start;margin:0 0 22px;padding:12px 14px;border:1px solid #f3dfcc;background:#fff4e9;border-radius:10px;font-size:12px;line-height:1.6;color:#6b4a2a}
+.demo-banner strong{color:#9c4205;font-weight:600;white-space:nowrap}
+.demo-code{margin-top:18px;padding:14px 16px;border:1px dashed #e8b98f;background:#fffaf5;border-radius:10px;text-align:center}
+.demo-code small{display:block;font-size:11px;color:#8a6a4c}
+.demo-code strong{display:block;font-size:30px;letter-spacing:8px;font-weight:650;color:#292929;margin:6px 0 2px;font-variant-numeric:tabular-nums}
+.demo-code button{border:0;background:transparent;color:#9c4205;font-size:12px;font-weight:550;padding:4px 8px;cursor:pointer}

@@ -298,6 +298,7 @@ All settings live in `backend/.env`. Restart the backend after changing it.
 | `ONESPACE_SECRET_KEY` | *(empty)* | Signs sessions, hashes codes and encrypts integration tokens. If empty, a random key is generated once and kept in `data/secret.key`. Keep it stable: changing it signs everyone out and makes saved integration tokens unreadable |
 | `ONESPACE_ADMIN_EMAIL` | `admin@onespace.local` | Owner administrator created on first start (only when no users exist) |
 | `ONESPACE_ADMIN_NAME` | `Administrator` | Display name of that administrator |
+| `ONESPACE_DEMO_OTP` | `0` | `1` = demo sign-in: the code is shown on the login screen (web and app) instead of emailed. Only for demos; anyone who knows a registered email can sign in |
 | `EMAIL_PROVIDER` | *(empty)* | `smtp`, `zeptomail`, `brevo` or `log`. Empty = `smtp` if `SMTP_HOST` is set, otherwise `log` |
 | `EMAIL_API_KEY` | *(empty)* | ZeptoMail Send Mail token or Brevo API key (API providers send over HTTPS) |
 | `EMAIL_API_URL` | *(provider default)* | Optional override of the API endpoint |

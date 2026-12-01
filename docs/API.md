@@ -17,6 +17,8 @@ Sign-in is passwordless: a 6-digit code is emailed to a registered address.
 | 2b — web browser | `POST /api/auth/verify` `{"challenge": "...", "code": "123456"}` | Sets the `onespace_session` cookie, returns `{"redirect": "/"}` |
 | Sign out | `POST /api/auth/logout` | Revokes the token / cookie session |
 
+**Demo mode** (`ONESPACE_DEMO_OTP=1`): `POST /api/auth/request` also returns `"demo": true` and `"demo_code": "123456"`, and refuses unknown emails with `404 no_account` (inactive accounts `403 not_eligible`) instead of the generic answer. No email is sent. `GET /api/health` reports `"demo_otp": true|false` so the login screens can show a demo banner.
+
 Rate limits: one code per email per minute and six per hour. Codes expire after 10 minutes and work once; five wrong attempts lock the code.
 
 **Mobile (bearer token).** Send `Authorization: Bearer <token>` on every request. Bearer requests do not need CSRF tokens. Sessions last 14 days; a `401` means the token expired or was revoked, so sign in again. The app stores the token in the iOS Keychain / Android Keystore (expo-secure-store).

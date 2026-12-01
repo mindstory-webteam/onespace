@@ -489,3 +489,29 @@ def test_mobile_sign_in_with_bearer_token():
     assert phone.get("/api/bootstrap", headers={"Authorization": "Bearer wrong"}).status_code == 401
     assert phone.post("/api/auth/logout", headers=auth).status_code == 200
     assert phone.get("/api/bootstrap", headers=auth).status_code == 401, "Logout revokes the token"
+
+
+def test_demo_otp_mode(monkeypatch):
+    from app import config
+    c = TestClient(app)
+    assert c.get("/api/health").json()["demo_otp"] is False
+    live = c.post("/api/auth/request", json={"email": "anna@agency.test"}).json()
+    assert "demo_code" not in live, "Live mode never reveals the code"
+
+    monkeypatch.setattr(config, "DEMO_OTP", True)
+    assert c.get("/api/health").json()["demo_otp"] is True
+    OUTBOX.clear()
+    r = c.post("/api/auth/request", json={"email": "unknown-person@nowhere.test"})
+    assert r.status_code == 404 and r.json()["code"] == "no_account", "Demo mode explains unknown emails"
+    assert c.post("/api/auth/request", json={"email": "not-an-email"}).status_code == 422
+    out = c.post("/api/auth/request", json={"email": "fiona@agency.test"}).json()
+    assert out["demo"] is True and re.fullmatch(r"\d{6}", out["demo_code"]) and not OUTBOX, "Code shown, not emailed"
+    again = c.post("/api/auth/request", json={"email": "fiona@agency.test"})
+    assert again.status_code == 429, "Rate limit still applies in demo mode"
+    phone = TestClient(app)
+    bad = phone.post("/api/auth/verify", json={"challenge": out["challenge"], "code": "000000" if out["demo_code"] != "000000" else "111111", "client": "mobile"})
+    assert bad.status_code == 400, "Wrong codes are still rejected"
+    ok = phone.post("/api/auth/verify", json={"challenge": out["challenge"], "code": out["demo_code"], "client": "mobile"})
+    assert ok.status_code == 200 and ok.json()["user"]["email"] == "fiona@agency.test"
+    reuse = phone.post("/api/auth/verify", json={"challenge": out["challenge"], "code": out["demo_code"], "client": "mobile"})
+    assert reuse.status_code == 400, "A demo code works once"

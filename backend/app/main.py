@@ -20,6 +20,9 @@ CHALLENGE_COOKIE = "onespace_challenge"
 
 @asynccontextmanager
 async def lifespan(_app):
+    if config.DEMO_OTP:
+        print("[onespace] WARNING: demo sign-in is ON (ONESPACE_DEMO_OTP=1). Codes are shown on the login "
+              "screen, so anyone who knows a registered email can sign in. Turn it off for real use.", flush=True)
     if config.TICK_SECONDS > 0:
         threading.Thread(target=_worker, name="onespace-tick", daemon=True).start()
     yield
@@ -113,7 +116,7 @@ def body(b: dict | None) -> dict:
 
 @app.get("/api/health")
 def health():
-    return {"ok": True, "version": VERSION}
+    return {"ok": True, "version": VERSION, "demo_otp": config.DEMO_OTP}
 
 
 @app.post("/api/auth/request")

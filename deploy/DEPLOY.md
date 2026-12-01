@@ -115,6 +115,24 @@ onespace-cli test-email --to web@mindstory.in
 
 Option C: ask DigitalOcean support to unblock SMTP for your account (not guaranteed). If they do, set `EMAIL_PROVIDER=smtp` with `SMTP_HOST=smtppro.zoho.in`, `SMTP_PORT=465`, `SMTP_SECURITY=ssl`, `SMTP_USERNAME=web@mindstory.in` and a Zoho app password in `SMTP_PASSWORD`.
 
+## Demo sign-in (optional)
+
+For demos and testing without email, show the sign-in code on the login screen (web and mobile):
+
+```bash
+sed -i 's/^ONESPACE_DEMO_OTP=.*/ONESPACE_DEMO_OTP=1/' /etc/onespace/onespace.env
+grep -q '^ONESPACE_DEMO_OTP=' /etc/onespace/onespace.env || echo 'ONESPACE_DEMO_OTP=1' >> /etc/onespace/onespace.env
+systemctl restart onespace
+```
+
+The login screens then show a **Demo mode** banner, display the 6-digit code and fill it in. Unknown emails get “No Onespace account uses this email”. Codes still expire after 10 minutes, work once and are rate limited.
+
+**While demo mode is on, anyone who knows a registered email can sign in as that person, including the administrator.** Turn it off for real use:
+
+```bash
+sed -i 's/^ONESPACE_DEMO_OTP=.*/ONESPACE_DEMO_OTP=0/' /etc/onespace/onespace.env && systemctl restart onespace
+```
+
 ## Step 5 — HTTPS with your own domain (recommended, required for app-store builds)
 
 Phones, browsers and app stores expect HTTPS. Use a subdomain such as `onespace.mindstory.in`:

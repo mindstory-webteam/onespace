@@ -62,6 +62,12 @@ EMAIL_API_KEY = os.getenv("EMAIL_API_KEY", "").strip()
 EMAIL_API_URL = os.getenv("EMAIL_API_URL", "").strip()
 EMAIL_FROM = os.getenv("EMAIL_FROM", "").strip() or SMTP_FROM
 
+# Demo sign-in: the 6-digit code is returned by /api/auth/request and shown on the login
+# screen instead of being emailed, and unknown emails get a clear error. Codes still expire
+# after 10 minutes and are rate limited. Anyone who knows a registered email can sign in
+# while this is on, so use it only for demos and testing.
+DEMO_OTP = os.getenv("ONESPACE_DEMO_OTP", "0").strip().lower() in ("1", "true", "yes", "on")
+
 COOKIE_SECURE = os.getenv("ONESPACE_COOKIE_SECURE", "0") in ("1", "true", "yes")
 CORS_ORIGINS = [o.strip() for o in os.getenv("ONESPACE_CORS_ORIGINS", "").split(",") if o.strip()]
 TICK_SECONDS = int(os.getenv("ONESPACE_TICK_SECONDS", "3600") or 0)

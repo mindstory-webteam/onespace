@@ -75,6 +75,9 @@ ONESPACE_ADMIN_NAME="$ADMIN_NAME"
 # 1 when the site is served over HTTPS (set automatically once a certificate is issued)
 ONESPACE_COOKIE_SECURE=0
 ONESPACE_CORS_ORIGINS=
+# Demo sign-in: 1 shows the 6-digit code on the login screen instead of emailing it.
+# Anyone who knows a registered email can then sign in, so use it only for demos.
+ONESPACE_DEMO_OTP=0
 ONESPACE_TICK_SECONDS=3600
 
 # Email. DigitalOcean blocks SMTP ports 25/465/587 on Droplets, so use an HTTPS email API:

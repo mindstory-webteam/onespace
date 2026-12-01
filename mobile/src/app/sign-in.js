@@ -1,5 +1,5 @@
 // Email one-time-code sign-in (same flow as the web login page), plus the server address.
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { auth, getServer, health, normaliseServer, setServer } from '../lib/api';
@@ -22,7 +22,17 @@ export default function SignIn() {
   const [server, setServerText] = useState(getServer());
   const [editServer, setEditServer] = useState(false);
   const [serverNote, setServerNote] = useState('');
+  const [demo, setDemo] = useState(false);
+  const [demoCode, setDemoCode] = useState('');
   const codeRef = useRef(null);
+
+  // Demo mode (server setting ONESPACE_DEMO_OTP=1): codes are shown on screen instead of emailed.
+  useEffect(() => {
+    let live = true;
+    if (editServer) return () => { live = false; };
+    health(getServer()).then(d => { if (live) setDemo(!!d.demo_otp); }).catch(() => { if (live) setDemo(false); });
+    return () => { live = false; };
+  }, [editServer]);
 
   async function send() {
     setBusy(true); setError(''); setMessage('');
@@ -30,7 +40,8 @@ export default function SignIn() {
       const out = await auth.request(email.trim());
       setChallenge(out.challenge);
       setMessage(out.message);
-      setCode('');
+      setDemoCode(out.demo_code || '');
+      setCode(out.demo_code || '');
       setTimeout(() => codeRef.current?.focus(), 250);
     } catch (e) { setError(e.message); } finally { setBusy(false); }
   }
@@ -45,7 +56,7 @@ export default function SignIn() {
   }
 
   function reset() {
-    setChallenge(''); setCode(''); setError('');
+    setChallenge(''); setCode(''); setError(''); setDemoCode('');
     setMessage('Wait one minute before requesting another code.');
   }
 
@@ -81,6 +92,12 @@ export default function SignIn() {
                 <Eyebrow>Mindstory / Onespace</Eyebrow>
                 <H1 size={30} style={{ marginTop: -8 }}>Your work.{'\n'}One clear place.</H1>
                 <Sub style={{ marginTop: -6 }}>Sign in with your registered email. For your team and your clients.</Sub>
+                {demo && (
+                  <Card highlight style={{ padding: 12, flexDirection: 'row', gap: 8 }}>
+                    <T w={600} size={12} color={C.activeText}>Demo mode</T>
+                    <T size={12} color={C.highlightText} style={{ flex: 1 }}>Your sign-in code appears on screen instead of by email. Use a registered email.</T>
+                  </Card>
+                )}
                 <Field label="Email address" type="email" value={email} onChange={setEmail} placeholder="you@company.com" />
                 <FormError error={error} />
                 {!!message && <T size={13} color="#75593f">{message}</T>}
@@ -108,9 +125,18 @@ export default function SignIn() {
           ) : (
             <>
               <View style={{ marginLeft: -12 }}><IconBtn name="back" label="Back" plain size={22} onPress={reset} /></View>
-              <Eyebrow style={{ marginTop: 24 }}>Check your inbox</Eyebrow>
+              <Eyebrow style={{ marginTop: 24 }}>{demoCode ? 'Demo sign-in' : 'Check your inbox'}</Eyebrow>
               <H1>Enter your{'\n'}6-digit code</H1>
-              <Sub>We sent it to <T w={600} size={13}>{email.trim()}</T>. It expires in 10 minutes and works once.</Sub>
+              {demoCode
+                ? <Sub>Your code for <T w={600} size={13}>{email.trim()}</T> is shown below. It expires in 10 minutes and works once.</Sub>
+                : <Sub>We sent it to <T w={600} size={13}>{email.trim()}</T>. It expires in 10 minutes and works once.</Sub>}
+              {!!demoCode && (
+                <Card style={{ marginTop: 22, padding: 16, alignItems: 'center', borderStyle: 'dashed', borderColor: '#e8b98f', backgroundColor: '#fffaf5' }}>
+                  <Small color="#8a6a4c">Your demo sign-in code</Small>
+                  <T w={700} size={30} ls={8} style={{ marginTop: 4 }} selectable accessibilityLabel={'Demo code ' + demoCode.split('').join(' ')}>{demoCode}</T>
+                  <Small color="#8a6a4c" style={{ marginTop: 2 }}>Already filled in below. Tap Verify & sign in.</Small>
+                </Card>
+              )}
               <Pressable onPress={() => codeRef.current?.focus()} accessibilityLabel="6-digit code" style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8, marginTop: 28 }}>
                 {Array.from({ length: 6 }, (_, i) => (
                   <View key={i} style={{ flex: 1, maxWidth: 52, height: 56, borderRadius: 12, borderWidth: 1, borderColor: i === Math.min(code.length, 5) ? C.primary : C.input, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}>
@@ -126,7 +152,7 @@ export default function SignIn() {
               <Btn variant="primary" full label="Verify & sign in" busy={busy} style={{ marginTop: 12 }} onPress={() => verify()} />
               <Btn variant="text" full label="Use another email / request a new code" style={{ marginTop: 10 }} onPress={reset} />
               <View style={{ flex: 1, minHeight: 24 }} />
-              <Small style={{ textAlign: 'center' }}>Keep this screen open. The code can fill in automatically from your email on iOS and Android.</Small>
+              {!demoCode && <Small style={{ textAlign: 'center' }}>Keep this screen open. The code can fill in automatically from your email on iOS and Android.</Small>}
             </>
           )}
         </ScrollView>
