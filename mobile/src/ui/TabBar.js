@@ -5,9 +5,16 @@ import { Icon } from './Icon';
 import { T } from './kit';
 import { C } from './theme';
 
-export function TabBar({ state, descriptors, navigation }) {
+// Expo Router 58 passes { state, descriptors, emitter, navigateToTab, insets } to a custom
+// tab bar; older React Navigation versions passed { state, descriptors, navigation }.
+// Both are supported so tab presses work on every version.
+export function TabBar({ state, descriptors, emitter, navigateToTab, navigation }) {
+  const events = emitter || navigation;
   const insets = useSafeAreaInsets();
-  const routes = state.routes.filter(r => descriptors[r.key].options.href !== null && descriptors[r.key].options.tabBarItemStyle?.display !== 'none');
+  const routes = state.routes.filter(r => {
+    const o = descriptors[r.key]?.options || {};
+    return !o.hidden && o.href !== null && o.tabBarItemStyle?.display !== 'none';
+  });
   return (
     <View accessibilityRole="tablist" style={{ flexDirection: 'row', backgroundColor: C.paper, borderTopWidth: 1, borderTopColor: C.line, paddingTop: 4, paddingHorizontal: 6, paddingBottom: Math.max(insets.bottom, 8) }}>
       {routes.map(route => {
@@ -15,8 +22,10 @@ export function TabBar({ state, descriptors, navigation }) {
         const focused = state.routes[state.index].key === route.key;
         const color = focused ? C.activeText : C.muted;
         const onPress = () => {
-          const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
-          if (!focused && !event.defaultPrevented) navigation.navigate(route.name, route.params);
+          const event = events?.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
+          if (focused || event?.defaultPrevented) return;
+          if (navigateToTab) navigateToTab(route.key);
+          else navigation?.navigate(route.name, route.params);
         };
         return (
           <Pressable key={route.key} onPress={onPress} accessibilityRole="tab" accessibilityState={{ selected: focused }} accessibilityLabel={options.title}
