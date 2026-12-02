@@ -49,14 +49,14 @@ mobile/
 ```bash
 cd mobile
 npm install
-cp .env.example .env          # Windows: copy .env.example .env
-# edit .env → EXPO_PUBLIC_API_URL=http://<your-computer-LAN-IP>:8000
-npx expo start
+npx expo start                # connects to https://onespace.myndpixel.com
+# To use a backend on your own computer instead:
+#   copy .env.example to .env and set EXPO_PUBLIC_API_URL=http://<your-computer-LAN-IP>:8000
 ```
 
 * Phone: scan the QR code with the Camera (iOS) or Expo Go (Android). Phone and computer must be on the same Wi-Fi.
-* Android emulator: press `a` (uses `http://10.0.2.2:8000` by default).
-* iOS simulator (macOS): press `i` (uses `http://localhost:8000`).
+* Android emulator: press `a`. iOS simulator (macOS): press `i`.
+* By default every build talks to the live server https://onespace.myndpixel.com. For a local backend use `http://10.0.2.2:8000` (Android emulator) or `http://localhost:8000` (iOS simulator) in `.env`.
 * Browser: press `w`. For this one also set `ONESPACE_CORS_ORIGINS=http://localhost:8081` in `backend/.env` and restart the backend.
 
 Find your LAN IP: Windows `ipconfig` (IPv4 Address), macOS `ipconfig getifaddr en0`, Linux `hostname -I`.

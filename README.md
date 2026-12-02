@@ -477,7 +477,7 @@ A ready-made deployment kit for Ubuntu servers (tested for the DigitalOcean drop
 ```bash
 sudo bash deploy/setup.sh --admin-email web@mindstory.in --admin-name "Mindstory Admin"
 # later, with a domain pointed at the server (adds free HTTPS):
-sudo bash deploy/setup.sh --domain onespace.mindstory.in --admin-email web@mindstory.in
+sudo bash deploy/setup.sh --domain onespace.myndpixel.com --admin-email web@mindstory.in
 ```
 
 It installs Python, nginx and the firewall, runs the API as a systemd service (one worker, on 127.0.0.1:8000, with the real client IP passed through from nginx), serves the web dashboard, keeps configuration in `/etc/onespace/onespace.env` and data in `/var/lib/onespace`, and backs the database up daily. Full step-by-step instructions, email setup, HTTPS, restore and troubleshooting: [deploy/DEPLOY.md](deploy/DEPLOY.md).

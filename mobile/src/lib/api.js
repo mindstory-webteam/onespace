@@ -8,9 +8,12 @@ import { getItem, removeItem, setItem } from './storage';
 const TOKEN_KEY = 'onespace.token';
 const SERVER_KEY = 'onespace.server';
 
-// Default server: EXPO_PUBLIC_API_URL from mobile/.env, otherwise the machine running the
-// backend as seen from a simulator (Android emulators reach the host through 10.0.2.2).
-export const DEFAULT_SERVER = (process.env.EXPO_PUBLIC_API_URL || (Platform.OS === 'android' ? 'http://10.0.2.2:8000' : 'http://localhost:8000')).replace(/\/+$/, '');
+// Default server: EXPO_PUBLIC_API_URL from mobile/.env (or eas.json for store builds),
+// otherwise the live Onespace server. For a backend on your own computer set
+// EXPO_PUBLIC_API_URL=http://<your-LAN-IP>:8000 (Android emulator: http://10.0.2.2:8000).
+// People can also change it on the sign-in screen ("Server · Change").
+export const PRODUCTION_SERVER = 'https://onespace.myndpixel.com';
+export const DEFAULT_SERVER = (process.env.EXPO_PUBLIC_API_URL || PRODUCTION_SERVER).replace(/\/+$/, '');
 
 let server = DEFAULT_SERVER;
 let token = '';

@@ -135,22 +135,22 @@ sed -i 's/^ONESPACE_DEMO_OTP=.*/ONESPACE_DEMO_OTP=0/' /etc/onespace/onespace.env
 
 ## Step 5 — HTTPS with your own domain (recommended, required for app-store builds)
 
-Phones, browsers and app stores expect HTTPS. Use a subdomain such as `onespace.mindstory.in`:
+Phones, browsers and app stores expect HTTPS. This server uses **onespace.myndpixel.com** (DNS at GoDaddy). For another domain, use the same steps:
 
 1. Where your domain's DNS is managed, add an **A record**: name `onespace`, value `64.227.171.209`.
-2. Wait until it resolves (check: `ping onespace.mindstory.in` shows 64.227.171.209), then on the server:
+2. Wait until it resolves (check: `ping onespace.myndpixel.com` shows 64.227.171.209), then on the server:
 
 ```bash
 cd /root/onespace-app
-sudo bash deploy/setup.sh --domain onespace.mindstory.in --admin-email web@mindstory.in
+sudo bash deploy/setup.sh --domain onespace.myndpixel.com --admin-email web@mindstory.in
 ```
 
-This gets a free Let's Encrypt certificate, redirects HTTP to HTTPS, renews automatically and switches session cookies to secure. Your site is then **https://onespace.mindstory.in**.
+This gets a free Let's Encrypt certificate, redirects HTTP to HTTPS, renews automatically and switches session cookies to secure. Your site is then **https://onespace.myndpixel.com**.
 
 ## Step 6 — Point the mobile app at the server
 
-* Quick test in Expo Go: in `mobile/.env` set `EXPO_PUBLIC_API_URL=http://64.227.171.209`, run `npx expo start`. Or, in the app, tap **Server · Change** on the sign-in screen and enter the address.
-* Store builds (APK / App Store): set `EXPO_PUBLIC_API_URL` in `mobile/eas.json` to your **https://** domain from step 5, then follow `mobile/README.md` sections 6–7. Release builds refuse plain `http://` addresses.
+* The app connects to **https://onespace.myndpixel.com** by default (no setup needed in Expo Go). To use another server, set `EXPO_PUBLIC_API_URL` in `mobile/.env`, or tap **Server · Change** on the sign-in screen.
+* Store builds (APK / App Store): `mobile/eas.json` already uses https://onespace.myndpixel.com; change it there for another server, then follow `mobile/README.md` sections 6–7. Release builds refuse plain `http://` addresses.
 
 ## Daily operations
 
