@@ -194,7 +194,7 @@ export function Audit() {
         {data && <List items={data.rows} empty={<Empty text="No activity matches these filters." />}
           render={(r, first) => (
             <Li key={r.id} first={first} chev={false} main={r.action} sub={`${r.created_at} · ${r.actor_name}${r.record_id ? ' · #' + r.record_id : ''}`}>
-              <Disclosure label="View details"><Card style={{ padding: 10, backgroundColor: '#f8f6f3' }}><T size={11} lh={16} selectable style={{ fontFamily: undefined }}>{JSON.stringify(r.detail, null, 2)}</T></Card></Disclosure>
+              <Disclosure label="View details"><Card style={{ padding: 10, backgroundColor: '#f7f8fa' }}><T size={11} lh={16} selectable style={{ fontFamily: undefined }}>{JSON.stringify(r.detail, null, 2)}</T></Card></Disclosure>
             </Li>
           )} />}
         {data && (

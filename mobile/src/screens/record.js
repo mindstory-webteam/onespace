@@ -170,7 +170,7 @@ function AgreementBody({ r }) {
       </Card>
     </Section>
     <Section title="Terms">
-      <Card style={{ padding: 16, backgroundColor: '#fffdfa' }}>
+      <Card style={{ padding: 16, backgroundColor: '#ffffff' }}>
         <Prose>{long && !full ? String(d.body).slice(0, 900) + '…' : d.body || 'No terms added.'}</Prose>
         {long && <Pressable onPress={() => setFull(f => !f)} style={{ marginTop: 10 }} accessibilityRole="button"><T w={500} size={13} color={C.activeText}>{full ? 'Show less' : 'Read full terms'}</T></Pressable>}
       </Card>

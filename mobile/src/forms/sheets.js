@@ -26,7 +26,7 @@ export function CreateMenu() {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
         {items.map(([t, l, s]) => (
           <Pressable key={t} accessibilityRole="button" onPress={() => { router.back(); setTimeout(() => openNew(t), 50); }}
-            style={({ pressed }) => [{ width: '48%', flexGrow: 1, minHeight: 92, padding: 14, borderRadius: 12, borderWidth: 1, borderColor: C.line, backgroundColor: '#fcfaf7', gap: 6 }, pressed && { backgroundColor: C.active }]}>
+            style={({ pressed }) => [{ width: '48%', flexGrow: 1, minHeight: 92, padding: 14, borderRadius: 12, borderWidth: 1, borderColor: C.line, backgroundColor: '#f7f8fa', gap: 6 }, pressed && { backgroundColor: C.active }]}>
             <T w={600} color={C.activeText}>{l} ↗</T>
             <Small>{s}</Small>
           </Pressable>
@@ -186,7 +186,7 @@ export function AgreementPreview({ stashKey }) {
   const body = data.body || 'Generate or enter your agreement terms first.';
   return (
     <Sheet title="Agreement preview · not saved" footer={<Btn label="Back to draft" style={{ flex: 1 }} onPress={() => closeSheet()} />}>
-      <Card style={{ padding: 18, gap: 8, backgroundColor: '#fffdfa' }}>
+      <Card style={{ padding: 18, gap: 8, backgroundColor: '#ffffff' }}>
         <Eyebrow>{os.S.settings.agency} / Agreement draft</Eyebrow>
         <H1 size={22}>{data.title || 'Untitled agreement'}</H1>
         <Small>{data.party}</Small>

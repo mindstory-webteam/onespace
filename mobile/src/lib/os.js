@@ -116,12 +116,12 @@ function Toast({ state, fade }) {
   if (!state.text) return null;
   return (
     <Animated.View pointerEvents="none" accessibilityLiveRegion="polite" accessibilityRole="alert"
-      style={[styles.toast, { bottom: insets.bottom + 96, opacity: fade, transform: [{ translateY: fade.interpolate({ inputRange: [0, 1], outputRange: [20, 0] }) }] }, state.error && { backgroundColor: '#8f5646' }]}>
+      style={[styles.toast, { bottom: insets.bottom + 96, opacity: fade, transform: [{ translateY: fade.interpolate({ inputRange: [0, 1], outputRange: [20, 0] }) }] }, state.error && { backgroundColor: '#a23c25' }]}>
       <View><T size={14} w={500} color="#fff" center>{state.text}</T></View>
     </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
-  toast: { position: 'absolute', left: 20, right: 20, alignSelf: 'center', maxWidth: 520, marginHorizontal: 'auto', backgroundColor: '#292929', borderRadius: 12, paddingVertical: 12, paddingHorizontal: 16, shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 8 },
+  toast: { position: 'absolute', left: 20, right: 20, alignSelf: 'center', maxWidth: 520, marginHorizontal: 'auto', backgroundColor: '#1b1d21', borderRadius: 12, paddingVertical: 12, paddingHorizontal: 16, shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 8 },
 });

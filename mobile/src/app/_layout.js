@@ -4,7 +4,7 @@ import { Platform } from 'react-native';
 import { Stack, router, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { useFonts, Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold } from '@expo-google-fonts/inter';
+import { useFonts, DMSans_400Regular, DMSans_500Medium, DMSans_600SemiBold, DMSans_700Bold } from '@expo-google-fonts/dm-sans';
 import { OSProvider, useOS } from '../lib/os';
 import { Loading } from '../ui/kit';
 import { C } from '../ui/theme';
@@ -24,7 +24,7 @@ function Guard() {
 }
 
 export default function RootLayout() {
-  const [fonts] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold });
+  const [fonts] = useFonts({ DMSans_400Regular, DMSans_500Medium, DMSans_600SemiBold, DMSans_700Bold });
   if (!fonts) return <Loading text="" />;
   return (
     <SafeAreaProvider>

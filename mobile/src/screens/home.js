@@ -3,10 +3,10 @@ import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
 import { useOS } from '../lib/os';
 import { api } from '../lib/api';
-import { go, openNew, openRecord, openSheet } from '../lib/nav';
+import { go, openNew, openRecord } from '../lib/nav';
 import { monthLong, taskCode } from '../lib/format';
 import { reviewLabel, reviewsOf } from '../lib/logic';
-import { Btn, Card, Dot, Empty, Fab, Li, List, Loading, Mono, Page, Progress, Row, Section, Small, Stat, Stats, T, Top } from '../ui/kit';
+import { Badge, Btn, Card, Dot, Empty, Li, List, Loading, Mono, Page, Progress, Row, Section, Small, Stat, Stats, T } from '../ui/kit';
 import { ProfileButton, TaskRow, TimerPill } from '../ui/parts';
 import { Icon } from '../ui/Icon';
 import { C } from '../ui/theme';
@@ -32,7 +32,7 @@ function useHomeData() {
 
 const DecisionRow = ({ r, first }) => {
   const os = useOS();
-  return <Li first={first} onPress={() => openRecord(r)} left={<Mono accent />} main={r.title} sub={`${os.clientName(r.client_id)} · ${reviewLabel(r)}`} />;
+  return <Li first={first} onPress={() => openRecord(r)} chev={false} left={<Mono name={os.clientName(r.client_id)} />} main={r.title} sub={`${os.clientName(r.client_id)} · ${reviewLabel(r)}`} right={<Badge tone="pd" text="Review" />} />;
 };
 
 export function AgencyHome() {
@@ -41,27 +41,57 @@ export function AgencyHome() {
   return <AgencyHomeBody />;
 }
 
+// Peach header with the greeting; the summary card below overlaps its bottom edge.
+export function Hero({ eyebrow, title, sub }) {
+  return (
+    <View style={{ backgroundColor: C.peach, paddingHorizontal: 20, paddingTop: 22, paddingBottom: 60, borderBottomLeftRadius: 28, borderBottomRightRadius: 28 }}>
+      <Row style={{ alignItems: 'flex-start', gap: 12 }}>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          {!!eyebrow && <T w={600} size={12} color={C.peachText}>{eyebrow}</T>}
+          <T w={700} size={28} ls={-0.8} lh={32} style={{ marginTop: 2 }}>{title}</T>
+        </View>
+        <ProfileButton />
+      </Row>
+      {!!sub && <T size={14} color={C.peachText} style={{ marginTop: 6 }}>{sub}</T>}
+    </View>
+  );
+}
+
 function AgencyHomeBody() {
   const { os, S, open, overdue, reviews, due, active, done, tasks, extras, hours, period, retainers, today } = useHomeData();
   const P = S.permissions;
+  const clients = os.records('client').filter(r => r.status === 'active').length;
   return (
-    <Page onRefresh={os.refresh} fab={P.manage && <Fab onPress={() => openSheet('create')} />}
-      header={<Top eyebrow={period} title="Your agency, in focus." sub="The work to move forward. The decisions to make today." right={<ProfileButton />} />}>
-      <TimerPill />
-      <View style={{ paddingHorizontal: 20, paddingTop: 12 }}>
-        <Card highlight style={{ paddingVertical: 14, paddingHorizontal: 16 }}>
-          <Row><Dot color={C.primary} /><T w={600} style={{ flex: 1 }}>{overdue.length ? overdue.length + ' deliverables need attention' : 'Ready for a productive day'}</T>
-            {P.manage && <Pressable onPress={() => openNew('client')} hitSlop={8}><T w={500} size={13} color={C.activeText}>Add client</T></Pressable>}</Row>
-          <Small style={{ marginLeft: 15, marginTop: 4 }}>{os.records('client').filter(r => r.status === 'active').length} active clients · {active.length} engagements</Small>
+    <Page onRefresh={os.refresh} topColor={C.peach}
+      header={<Hero eyebrow={period} title="Your agency, in focus." sub="The work to move forward. The decisions to make today." />}>
+      <View style={{ marginTop: -44, paddingHorizontal: 20 }}>
+        <Card>
+          <View style={{ padding: 16 }}>
+            <Small w={600}>Published this period</Small>
+            <Row gap={6} style={{ alignItems: 'flex-end', marginTop: 8 }}>
+              <T w={700} size={34} ls={-1.2} lh={38}>{done.length}</T>
+              <T w={600} size={17} color={C.muted} style={{ marginBottom: 4 }}>of {tasks.length} scheduled</T>
+            </Row>
+            <View style={{ marginTop: 12 }}><Progress value={tasks.length ? done.length / tasks.length * 100 : 0} /></View>
+            <Small style={{ marginTop: 10 }}>{clients} active clients · {active.length} engagements</Small>
+          </View>
+          <TimerPill inline />
         </Card>
       </View>
-      <View style={{ height: 12 }} />
-      <Stats>
-        <Stat label="Due or overdue" value={open.filter(r => r.due_date && r.due_date <= today).length} sub={overdue.length + ' overdue'} warn={overdue.length > 0} />
-        <Stat label="Awaiting approval" value={reviews.length} sub={os.records('agreement').filter(r => r.status === 'sent').length + ' agreements to decide'} />
-        <Stat label="Published this period" value={done.length + ' / ' + tasks.length} sub={'Scheduled for ' + period} />
-        <Stat label="Time this period" value={hours.toFixed(1) + ' h'} sub="Recorded team effort" />
-      </Stats>
+      <View style={{ paddingHorizontal: 20, paddingTop: 12 }}>
+        <Pressable onPress={() => go('/attention')} accessibilityRole="link"
+          style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 14, backgroundColor: C.paper, borderWidth: 1, borderColor: overdue.length ? C.highlightLine : C.line }, pressed && { opacity: 0.8 }]}>
+          <Icon name={overdue.length ? 'alert' : 'check'} size={20} color={overdue.length ? C.primary : C.calmText} />
+          <T w={700} size={14} style={{ flex: 1 }}>{overdue.length ? overdue.length + ' deliverables need attention' : 'Ready for a productive day'}</T>
+          {P.manage && <Pressable onPress={() => openNew('client')} hitSlop={8} accessibilityRole="button"><T w={600} size={13} color={C.activeText}>Add client</T></Pressable>}
+          <Icon name="chev" size={18} color={C.activeText} />
+        </Pressable>
+      </View>
+      <View style={{ paddingHorizontal: 20, paddingTop: 12, flexDirection: 'row', gap: 10 }}>
+        <Stat icon="clock" tone="warn" label="Due or overdue" value={open.filter(r => r.due_date && r.due_date <= today).length} sub={overdue.length + ' overdue'} />
+        <Stat icon="check" tone="info" label="Awaiting approval" value={reviews.length} sub={os.records('agreement').filter(r => r.status === 'sent').length + ' to accept'} />
+        <Stat icon="cal" tone="ok" label="Time this period" value={hours.toFixed(1) + 'h'} sub="Team effort" />
+      </View>
       <Section title="Next in delivery" action={os.allowed.includes('work') ? 'All delivery' : ''} onAction={() => router.navigate('/delivery')}>
         <List items={due} render={(r, first) => <TaskRow key={r.id} r={r} first={first} />}
           empty={<Empty text="No open deliverables" sub="Add a client, agree the scope, then plan delivery.">{P.manage && <Btn label="Plan a deliverable" onPress={() => openNew('task')} />}</Empty>} />
@@ -78,15 +108,15 @@ function AgencyHomeBody() {
             const published = tasks.filter(t => t.project_id === p.id && (t.data.work_kind || 'committed') === 'committed' && t.status === 'published').length;
             return (
               <Li key={p.id} first={first} chev={false} onPress={() => openRecord(p)} left={<Mono name={os.clientName(p.client_id)} />} main={os.clientName(p.client_id)} sub={p.title}
-                right={<View style={{ width: 86, alignItems: 'flex-end' }}><T w={600} size={13}>{planned ? published + ' / ' + planned : 'Set scope'}</T><View style={{ width: 86, marginTop: 6 }}><Progress value={planned ? published / planned * 100 : 0} /></View></View>} />
+                right={planned ? <View style={{ width: 92, alignItems: 'flex-end' }}><T w={700} size={13}>{published} / {planned}</T><View style={{ width: 92, marginTop: 7 }}><Progress value={published / planned * 100} /></View></View> : <Badge tone="pd" text="Set scope" />} />
             );
           }} />
       </Section>
       <Section title="Additional work" action={P.manage || P.finance ? 'Billing' : ''} onAction={() => go('/billing')}>
         <Card style={{ padding: 16, gap: 10 }}>
           <Row gap={10}>
-            <View style={{ flex: 1 }}><Small>Billable extras</Small><T w={600} size={22}>{tasks.filter(r => r.data.work_kind === 'additional_billable').length}</T></View>
-            <View style={{ flex: 1 }}><Small>Complimentary</Small><T w={600} size={22}>{tasks.filter(r => r.data.work_kind === 'complimentary').length}</T></View>
+            <View style={{ flex: 1 }}><Small>Billable extras</Small><T w={700} size={24} ls={-0.6}>{tasks.filter(r => r.data.work_kind === 'additional_billable').length}</T></View>
+            <View style={{ flex: 1 }}><Small>Complimentary</Small><T w={700} size={24} ls={-0.6}>{tasks.filter(r => r.data.work_kind === 'complimentary').length}</T></View>
           </Row>
           {(P.manage || P.finance) && (
             <Row style={{ borderTopWidth: 1, borderTopColor: C.lineSoft, paddingTop: 10 }}>
@@ -122,10 +152,10 @@ function PortalHomeBody() {
     os.allowed.includes('reports') && ['chart', 'Reports', 'Shared progress reports', () => router.navigate('/portal/reports')],
   ].filter(Boolean);
   return (
-    <Page onRefresh={os.refresh} header={<Top eyebrow="Your client portal" title={`Welcome, ${first}.`} sub="Review your agreement, follow delivery and approve work." right={<ProfileButton />} />}>
-      <View style={{ paddingHorizontal: 20, paddingTop: 14 }}>
-        <Card highlight style={{ paddingVertical: 14, paddingHorizontal: 16 }}>
-          <Row><Dot color={C.primary} /><T w={600}>{waiting.length ? `${waiting.length} item${waiting.length > 1 ? 's' : ''} need your decision` : 'A clear view of your work'}</T></Row>
+    <Page onRefresh={os.refresh} topColor={C.peach} header={<Hero eyebrow="Your client portal" title={`Welcome, ${first}.`} sub="Review your agreement, follow delivery and approve work." />}>
+      <View style={{ paddingHorizontal: 20, marginTop: -44 }}>
+        <Card style={{ paddingVertical: 16, paddingHorizontal: 16 }}>
+          <Row><Dot color={waiting.length ? C.primary : C.calm} /><T w={700}>{waiting.length ? `${waiting.length} item${waiting.length > 1 ? 's' : ''} need your decision` : 'A clear view of your work'}</T></Row>
           <Small style={{ marginLeft: 15, marginTop: 4 }}>Only the sections shared with you appear here.</Small>
         </Card>
       </View>
@@ -135,16 +165,16 @@ function PortalHomeBody() {
       </Section>
       <View style={{ height: 12 }} />
       <Stats>
-        <Stat label="Delivered this month" value={done.length + ' / ' + tasks.length} sub="Published / planned" />
-        <Stat label="Reports available" value={os.records('report').filter(r => r.status === 'published').length} sub="Shared by your account manager" />
+        <Stat icon="list" tone="warn" label="Delivered this month" value={done.length + ' / ' + tasks.length} sub="Published / planned" />
+        <Stat icon="chart" tone="info" label="Reports available" value={os.records('report').filter(r => r.status === 'published').length} sub="Shared by your account manager" />
       </Stats>
       {!!tiles.length && (
         <Section title="Your workspace">
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
             {tiles.map(([icon, t, sub, onPress]) => (
-              <Pressable key={t} onPress={onPress} accessibilityRole="button" style={({ pressed }) => [{ width: '48%', flexGrow: 1, minHeight: 96, padding: 14, gap: 6, backgroundColor: C.paper, borderWidth: 1, borderColor: C.line, borderRadius: 12 }, pressed && { opacity: 0.8 }]}>
-                <Icon name={icon} size={20} color={C.activeText} />
-                <T w={600}>{t}</T>
+              <Pressable key={t} onPress={onPress} accessibilityRole="button" style={({ pressed }) => [{ width: '48%', flexGrow: 1, minHeight: 104, padding: 14, gap: 6, backgroundColor: C.paper, borderWidth: 1, borderColor: C.line, borderRadius: 16 }, pressed && { opacity: 0.8 }]}>
+                <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: C.peach, alignItems: 'center', justifyContent: 'center' }}><Icon name={icon} size={18} color={C.activeText} /></View>
+                <T w={700}>{t}</T>
                 <Small>{sub}</Small>
               </Pressable>
             ))}

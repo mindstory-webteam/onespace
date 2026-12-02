@@ -36,8 +36,9 @@ function elapsed(startedAt) {
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
 }
 
-// "Timer running · <task> · 00:42 · Stop" pill (top-bar timer in the web app).
-export function TimerPill() {
+// "Timer running · <task> · 00:42 · Stop" (top-bar timer in the web app). `inline` draws it
+// as a row inside a card (Home); otherwise it is a green pill with page padding.
+export function TimerPill({ inline }) {
   const os = useOS(), timer = os.S?.timer;
   const [, tick] = useState(0);
   useEffect(() => {
@@ -48,22 +49,22 @@ export function TimerPill() {
   if (!timer) return null;
   const stop = () => os.act(() => api('timer', { action: 'stop' }), 'Time saved.');
   const discard = () => os.act(() => api('timer', { action: 'discard' }), 'Timer discarded.');
-  return (
-    <View style={{ paddingHorizontal: 20, paddingTop: 14 }}>
-      <View style={[st.row, { borderWidth: 1, borderColor: C.calmLine, backgroundColor: C.calmBg, borderRadius: 22, paddingLeft: 14, paddingRight: 6, minHeight: 44, gap: 8 }]}>
-        <Dot />
-        <Pressable style={{ flex: 1 }} onPress={() => openRecord(timer.task_id)} accessibilityRole="link">
-          <T w={500} size={13} color={C.calmText} numberOfLines={1}>Timer running · {os.record(timer.task_id)?.title || 'Task timer'}</T>
-        </Pressable>
-        <Pressable onPress={stop} accessibilityRole="button" accessibilityLabel="Stop timer and save time" style={{ paddingHorizontal: 8, paddingVertical: 10 }}>
-          <T w={600} size={13} color={C.calmText}>{elapsed(timer.started_at)} · Stop</T>
-        </Pressable>
-        <Pressable onPress={discard} accessibilityRole="button" accessibilityLabel="Discard timer" style={{ paddingHorizontal: 6, paddingVertical: 10 }}>
-          <Icon name="x" size={16} color={C.calmText} />
-        </Pressable>
-      </View>
+  const row = (
+    <View style={[st.row, inline ? { borderTopWidth: 1, borderTopColor: C.lineSoft, paddingLeft: 16, paddingRight: 8, minHeight: 50, gap: 8 } : { backgroundColor: C.calmBg, borderRadius: 14, paddingLeft: 14, paddingRight: 6, minHeight: 48, gap: 8 }]}>
+      <Dot />
+      <Pressable style={{ flex: 1 }} onPress={() => openRecord(timer.task_id)} accessibilityRole="link">
+        <T w={600} size={13} color={C.calmText} numberOfLines={1}>Timer running · {os.record(timer.task_id)?.title || 'Task timer'}</T>
+      </Pressable>
+      <T w={700} size={13} color={C.calmText}>{elapsed(timer.started_at)}</T>
+      <Pressable onPress={stop} accessibilityRole="button" accessibilityLabel="Stop timer and save time" style={{ backgroundColor: C.calmText, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 }}>
+        <T w={700} size={12} color="#fff" lh={15}>Stop</T>
+      </Pressable>
+      <Pressable onPress={discard} accessibilityRole="button" accessibilityLabel="Discard timer" hitSlop={6} style={{ paddingHorizontal: 6, paddingVertical: 10 }}>
+        <Icon name="x" size={16} color={C.calmText} />
+      </Pressable>
     </View>
   );
+  return inline ? row : <View style={{ paddingHorizontal: 20, paddingTop: 14 }}>{row}</View>;
 }
 
 // Task row used in Home, Delivery and client lists (TaskRows in the web app).
@@ -73,7 +74,7 @@ export function TaskRow({ r, first }) {
   const late = r.due_date && r.due_date < today && !done;
   return (
     <Li first={first} onPress={() => openRecord(r)} chev={false} align="flex-start"
-      left={<View style={{ width: 18, height: 18, borderRadius: 6, borderWidth: 1, borderColor: done ? '#d4e3d9' : '#dde1e3', backgroundColor: done ? '#edf4ee' : C.paper, alignItems: 'center', justifyContent: 'center', marginTop: 2 }}>{done && <T size={11} color={C.calmText}>✓</T>}</View>}
+      left={<View style={{ width: 20, height: 20, borderRadius: 6, borderWidth: 1.5, borderColor: done ? C.calmLine : C.input, backgroundColor: done ? C.calmBg : C.paper, alignItems: 'center', justifyContent: 'center', marginTop: 1 }}>{done && <Icon name="check" size={13} color={C.calmText} width={2.4} />}</View>}
       main={r.title} sub={`${taskCode(r)} · ${os.clientName(r.client_id)} · ${title(r.data.work_kind || 'committed')}`}>
       <Row style={{ marginTop: 6 }}>
         <Badge s={r.status} />
@@ -120,7 +121,7 @@ export function ApprovalHistory({ r, card = true }) {
       </View>
       {a.steps.map((s, i) => (
         <Li key={i} align="flex-start" chev={false}
-          left={<View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: '#fff0e4', alignItems: 'center', justifyContent: 'center' }}><T size={12} color="#a14b0a">{i + 1}</T></View>}
+          left={<View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: C.peach, alignItems: 'center', justifyContent: 'center' }}><T w={700} size={12} color={C.activeText}>{i + 1}</T></View>}
           main={s.label} sub={s.name + (s.user_id === a.submitted_by ? ' · also the submitter' : '') + (a.status === 'pending' && i === a.cursor ? ' · Current step' : '')}
           right={<Badge s={s.decision} />}>
           {!!s.note && <Prose style={{ marginTop: 4 }}>{s.note}</Prose>}
@@ -147,7 +148,7 @@ export function ReportEvidence({ s }) {
           <Small>{r.work_kind.replaceAll('_', ' ')} · Service {r.service_month} · {r.status}{r.carryover ? ' · Carryover' : ''}</Small>
           <Small>Target {os.date(r.target_date)} · Actual {os.date(r.actual_date)}</Small>
           {Object.entries(r.evidence || {}).map(([k, v]) => k === 'screenshot'
-            ? <AuthImage key={k} path={screenshotPath(v)} alt={'Posting evidence for ' + r.title} resizeMode="contain" style={{ width: '100%', height: 220, borderRadius: 8, marginTop: 6, backgroundColor: '#f6f4ef' }} />
+            ? <AuthImage key={k} path={screenshotPath(v)} alt={'Posting evidence for ' + r.title} resizeMode="contain" style={{ width: '100%', height: 220, borderRadius: 8, marginTop: 6, backgroundColor: '#f7f8fa' }} />
             : k.endsWith('_url')
               ? <Pressable key={k} onPress={() => openLink(v)} accessibilityRole="link"><T w={500} color={C.activeText} style={{ marginTop: 4 }}>{k.replaceAll('_', ' ')} ↗</T></Pressable>
               : <View key={k} style={{ marginTop: 4 }}><T w={600} size={13}>{k.replaceAll('_', ' ')}</T><Prose>{v}</Prose></View>)}
@@ -161,11 +162,11 @@ export function ReportContent({ r }) {
   const os = useOS(), d = r.data, s = d.snapshot, p = s?.performance || {};
   return (
     <View style={{ gap: 14 }}>
-      <View style={{ backgroundColor: '#f5e7d8', borderRadius: 14, padding: 18, gap: 6 }}>
-        <T w={600} size={15} color="#b65713">onespace.</T>
-        <Small color="#5f4a37">{os.S.settings.agency} / {os.clientName(r.client_id)}</Small>
+      <View style={{ backgroundColor: '#fff0e4', borderRadius: 14, padding: 18, gap: 6 }}>
+        <T w={600} size={15} color="#b04a09">onespace.</T>
+        <Small color="#6a4a32">{os.S.settings.agency} / {os.clientName(r.client_id)}</Small>
         <T size={24} ls={-0.6} lh={30} color="#333">{r.title}</T>
-        <Small color="#5f4a37">{os.date(d.period_start)} — {os.date(d.period_end)}</Small>
+        <Small color="#6a4a32">{os.date(d.period_start)} — {os.date(d.period_end)}</Small>
       </View>
       {s ? (
         <>
@@ -229,7 +230,7 @@ export function DeliveryPlan({ r }) {
           if (s.kind === 'work' && s.status === 'done' && S.permissions.manage && !completed(r)) actions.push(<Btn key="r" small variant="text" label="Return for correction" onPress={() => step('return_step', s)} />);
           return (
             <Li key={s.id} first={i === 0} align="flex-start" chev={false}
-              left={<View style={[{ width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' }, s.status === 'done' ? { backgroundColor: '#edf4ee' } : { borderWidth: 1, borderColor: '#dedad4' }]}><T size={12} color={s.status === 'done' ? C.calmText : C.muted}>{s.status === 'done' ? '✓' : '○'}</T></View>}
+              left={<View style={[{ width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' }, s.status === 'done' ? { backgroundColor: '#e8f5ec' } : { borderWidth: 1, borderColor: '#d5d8dd' }]}><T size={12} color={s.status === 'done' ? C.calmText : C.muted}>{s.status === 'done' ? '✓' : '○'}</T></View>}
               main={s.label} sub={`${os.person(s.user_id)} · ${os.date(s.start_date)} – ${os.date(s.due_date)} · ${s.days} working day${s.days > 1 ? 's' : ''}`}
               right={<Badge s={s.status} />}>
               {!!s.output && <Prose style={{ marginTop: 6 }}>{s.output}</Prose>}

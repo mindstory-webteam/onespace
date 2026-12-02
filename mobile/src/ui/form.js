@@ -32,7 +32,7 @@ export function useSubmit(fn) {
 export const FormError = ({ error }) => (error ? <View accessibilityRole="alert" style={s.error}><T size={13} color={C.danger}>{error}</T></View> : null);
 
 export function Label({ children, required }) {
-  return <T w={500} size={13} color={C.body}>{children}{required ? ' *' : ''}</T>;
+  return <T w={600} size={13} color={C.body}>{children}{required ? ' *' : ''}</T>;
 }
 
 const KEYBOARD = { email: 'email-address', number: 'decimal-pad', int: 'number-pad', tel: 'phone-pad', url: 'url', date: 'numbers-and-punctuation', month: 'numbers-and-punctuation' };
@@ -50,7 +50,7 @@ export function Field({ label, value, onChange, type = 'text', multiline, rows =
         multiline={multiline}
         numberOfLines={multiline ? rows : 1}
         placeholder={placeholder ?? PLACEHOLDER[type]}
-        placeholderTextColor="#a39d96"
+        placeholderTextColor="#a7abb2"
         keyboardType={KEYBOARD[type] || 'default'}
         autoCapitalize={['email', 'url', 'date', 'month'].includes(type) || secure ? 'none' : 'sentences'}
         autoCorrect={!['email', 'url'].includes(type)}
@@ -62,7 +62,7 @@ export function Field({ label, value, onChange, type = 'text', multiline, rows =
         onFocus={() => setFocus(true)}
         onBlur={() => setFocus(false)}
         textAlignVertical={multiline ? 'top' : 'center'}
-        style={[s.input, multiline && { minHeight: 22 * rows + 20, paddingTop: 10 }, focus && { borderColor: C.primary }, !editable && { backgroundColor: '#f6f4f1', color: C.muted }]}
+        style={[s.input, multiline && { minHeight: 22 * rows + 20, paddingTop: 10 }, focus && { borderColor: C.primary }, !editable && { backgroundColor: '#f7f8fa', color: C.muted }]}
       />
       {!!hint && <Small>{hint}</Small>}
     </View>
@@ -81,8 +81,8 @@ export function Select({ label, value, onChange, options, required, placeholder 
     <View style={s.field}>
       {!!label && <Label required={required}>{label}</Label>}
       <Pressable accessibilityRole="button" accessibilityLabel={(label || 'Choose') + ': ' + (current ? current[1] : placeholder)} disabled={disabled}
-        onPress={() => { setQ(''); setOpen(true); }} style={[s.input, s.select, disabled && { backgroundColor: '#f6f4f1' }]}>
-        <T size={15} color={current ? C.ink : '#a39d96'} style={{ flex: 1 }} numberOfLines={1}>{current ? current[1] : placeholder}</T>
+        onPress={() => { setQ(''); setOpen(true); }} style={[s.input, s.select, disabled && { backgroundColor: '#f7f8fa' }]}>
+        <T size={16} color={current ? C.ink : '#a7abb2'} style={{ flex: 1 }} numberOfLines={1}>{current ? current[1] : placeholder}</T>
         <View style={{ transform: [{ rotate: '90deg' }] }}><Icon name="chev" size={16} color={C.muted} /></View>
       </Pressable>
       {!!hint && <Small>{hint}</Small>}
@@ -96,7 +96,7 @@ export function Select({ label, value, onChange, options, required, placeholder 
             renderItem={({ item: [v, l] }) => {
               const on = String(v) === String(value);
               return (
-                <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => { onChange(v); setOpen(false); }} style={({ pressed }) => [s.option, pressed && { backgroundColor: '#faf6f1' }]}>
+                <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => { onChange(v); setOpen(false); }} style={({ pressed }) => [s.option, pressed && { backgroundColor: '#f7f8fa' }]}>
                   <T w={on ? 600 : 400} size={15} color={on ? C.activeText : C.ink} style={{ flex: 1 }}>{l}</T>
                   {on && <Icon name="check" size={18} color={C.primary} />}
                 </Pressable>
@@ -180,16 +180,16 @@ const s = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center' },
   inner: { width: '100%', maxWidth: MAX_W, alignSelf: 'center' },
   field: { gap: 6 },
-  input: { minHeight: 44, borderWidth: 1, borderColor: C.input, borderRadius: R.button, backgroundColor: C.paper, paddingHorizontal: 12, paddingVertical: Platform.OS === 'web' ? 10 : 8, fontFamily: F[400], fontSize: 15, color: C.ink },
+  input: { minHeight: 50, borderWidth: 1, borderColor: C.input, borderRadius: R.button, backgroundColor: C.paper, paddingHorizontal: 14, paddingVertical: Platform.OS === 'web' ? 12 : 10, fontFamily: F[400], fontSize: 16, color: C.ink },
   select: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  error: { padding: 12, borderRadius: 10, backgroundColor: '#f8eeea', borderWidth: 1, borderColor: '#efd9d0' },
-  backdrop: { flex: 1, backgroundColor: 'rgba(41,41,41,0.35)' },
+  error: { padding: 12, borderRadius: 10, backgroundColor: '#ffece8', borderWidth: 1, borderColor: '#ffd9d0' },
+  backdrop: { flex: 1, backgroundColor: 'rgba(27,29,33,0.4)' },
   picker: { backgroundColor: C.paper, borderTopLeftRadius: R.sheet, borderTopRightRadius: R.sheet, paddingTop: 10, width: '100%', maxWidth: MAX_W, alignSelf: 'center' },
-  grab: { width: 40, height: 5, borderRadius: 3, backgroundColor: C.grab, alignSelf: 'center', marginBottom: 10 },
+  grab: { width: 40, height: 4, borderRadius: 2, backgroundColor: C.grab, alignSelf: 'center', marginBottom: 10 },
   option: { flexDirection: 'row', alignItems: 'center', minHeight: 50, paddingHorizontal: 20, borderTopWidth: 1, borderTopColor: C.lineSoft },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, paddingHorizontal: 14, borderRadius: R.chip, borderWidth: 1, borderColor: C.input, backgroundColor: C.paper },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 38, paddingHorizontal: 14, borderRadius: R.chip, borderWidth: 1, borderColor: C.input, backgroundColor: C.paper },
   chipOn: { backgroundColor: C.active, borderColor: C.activeLine },
-  box: { width: 22, height: 22, borderRadius: 6, borderWidth: 1.5, borderColor: '#c9c3bc', alignItems: 'center', justifyContent: 'center', marginTop: 1 },
-  group: { gap: 12, padding: 14, borderRadius: 12, borderWidth: 1, borderColor: C.line, backgroundColor: '#fcfbf9' },
-  footer: { backgroundColor: '#fcfbf9', borderTopWidth: 1, borderTopColor: C.line, paddingTop: 12 },
+  box: { width: 22, height: 22, borderRadius: 6, borderWidth: 1.5, borderColor: '#c3c7cd', alignItems: 'center', justifyContent: 'center', marginTop: 1 },
+  group: { gap: 12, padding: 14, borderRadius: 14, borderWidth: 1, borderColor: C.line, backgroundColor: '#f7f8fa' },
+  footer: { backgroundColor: C.paper, borderTopWidth: 1, borderTopColor: C.line, paddingTop: 12 },
 });

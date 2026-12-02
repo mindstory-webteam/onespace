@@ -132,7 +132,7 @@ export function EvidenceForm({ id }) {
         <Group key={e.id} title={title(e.label) + (e.required ? ' · required to complete' : '')}>
           {e.id === 'screenshot' ? (
             <View style={{ gap: 10 }}>
-              {!!shot.uri && <Image source={{ uri: shot.uri }} style={{ width: '100%', height: 180, borderRadius: 10, backgroundColor: '#f6f4ef' }} resizeMode="contain" accessibilityLabel="Selected screenshot" />}
+              {!!shot.uri && <Image source={{ uri: shot.uri }} style={{ width: '100%', height: 180, borderRadius: 10, backgroundColor: '#f7f8fa' }} resizeMode="contain" accessibilityLabel="Selected screenshot" />}
               <Btn icon="camera" label={vals.screenshot ? 'Replace screenshot' : 'Add screenshot'} busy={shotRun.busy} onPress={shotRun.run} />
               <Small>JPEG, PNG or WebP, maximum 5 MB. {shot.label}</Small>
               <FormError error={shotRun.error} />

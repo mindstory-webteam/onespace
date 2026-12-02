@@ -138,9 +138,9 @@ export function Reports({ tab }) {
             <View style={{ backgroundColor: C.ink, padding: 16, minHeight: 130, justifyContent: 'space-between' }}>
               <T w={700} size={13} color="#fff">onespace<T w={700} size={13} color={C.brand}>.</T></T>
               <View>
-                <T size={12} color="#d6d3cf">{os.clientName(r.client_id)}</T>
+                <T size={12} color="#d5d8dd">{os.clientName(r.client_id)}</T>
                 <T w={600} size={20} color="#fff" style={{ marginTop: 2 }}>{r.title}</T>
-                <T size={12} color="#d6d3cf" style={{ marginTop: 4 }}>{os.date(r.data.period_start)} — {os.date(r.data.period_end)}</T>
+                <T size={12} color="#d5d8dd" style={{ marginTop: 4 }}>{os.date(r.data.period_start)} — {os.date(r.data.period_end)}</T>
               </View>
             </View>
             <Row style={{ justifyContent: 'space-between', paddingVertical: 12, paddingHorizontal: 16 }}>

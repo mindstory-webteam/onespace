@@ -46,12 +46,18 @@ export function Approvals() {
   );
 }
 
+// Tinted icon circles for the More menu (Option B design).
+const TINT = {
+  grid: ['#eaf1ff', '#2f55a8'], alert: ['#fff0e4', '#9a4a07'], people: ['#e8f5ec', '#22693a'], chart: ['#f1ebfb', '#5b3f99'],
+  doc: ['#fff4d6', '#7a5600'], money: ['#e6f3f3', '#1f6363'], clock: ['#eaf1ff', '#2f55a8'], shield: ['#f1f2f4', '#50555c'], gear: ['#f1f2f4', '#50555c'],
+};
+
 function Item({ icon, label, sub, count, path, first }) {
   return (
     <Li first={first} onPress={() => go(path)}
-      left={<View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: C.mono, alignItems: 'center', justifyContent: 'center' }}><Icon name={icon} size={19} color={C.monoText} /></View>}
+      left={<View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: (TINT[icon] || TINT.gear)[0], alignItems: 'center', justifyContent: 'center' }}><Icon name={icon} size={19} color={(TINT[icon] || TINT.gear)[1]} /></View>}
       main={label} sub={sub}
-      right={count ? <View style={{ backgroundColor: '#f7e5d6', borderRadius: 20, paddingHorizontal: 8, paddingVertical: 3 }}><T w={600} size={11} color="#7a3d0b">{count}</T></View> : null} />
+      right={count ? <View style={{ backgroundColor: C.primary, borderRadius: 10, minWidth: 22, alignItems: 'center', paddingHorizontal: 7, paddingVertical: 2 }}><T w={700} size={11.5} color="#fff">{count}</T></View> : null} />
   );
 }
 
@@ -83,11 +89,11 @@ export function More() {
         <View style={{ flex: 1 }}><T w={600}>{S.settings.agency}</T><Small>Agency account</Small></View>
       </View>
       <View style={{ paddingHorizontal: 20, paddingTop: 10 }}>
-        <Card><Li first onPress={() => go('/profile')} left={<ProfilePhoto size={44} />} main={S.user.name} sub={(S.permissions.settings ? 'Administrator' : 'Team account') + ' · My profile'} /></Card>
+        <Card style={{ backgroundColor: C.peach, borderColor: C.peach }}><Li first onPress={() => go('/profile')} left={<ProfilePhoto size={48} />} main={S.user.name} sub={<Small color={C.peachText} style={{ marginTop: 2 }}>{(S.permissions.settings ? 'Administrator' : 'Team account') + ' · My profile'}</Small>} /></Card>
       </View>
-      {agency.length > 0 && <><Eyebrow style={{ paddingHorizontal: 20, paddingTop: 20, paddingBottom: 8 }}>Your agency</Eyebrow>
+      {agency.length > 0 && <><Eyebrow style={{ paddingHorizontal: 20, paddingTop: 24, paddingBottom: 8 }}>Your agency</Eyebrow>
         <View style={{ paddingHorizontal: 20 }}><Card>{agency.map((x, i) => <Item key={x.path} {...x} first={i === 0} />)}</Card></View></>}
-      {ops.length > 0 && <><Eyebrow style={{ paddingHorizontal: 20, paddingTop: 20, paddingBottom: 8 }}>Operations</Eyebrow>
+      {ops.length > 0 && <><Eyebrow style={{ paddingHorizontal: 20, paddingTop: 24, paddingBottom: 8 }}>Operations</Eyebrow>
         <View style={{ paddingHorizontal: 20 }}><Card>{ops.map((x, i) => <Item key={x.path} {...x} first={i === 0} />)}</Card></View></>}
       <View style={{ paddingHorizontal: 20, paddingTop: 20, gap: 6 }}>
         <Card><Li first onPress={os.logout} chev={false} left={<Icon name="logout" size={20} color={C.late} />} main="Sign out" mainColor={C.late} /></Card>

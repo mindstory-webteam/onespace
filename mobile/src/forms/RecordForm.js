@@ -115,7 +115,7 @@ export function RecordForm({ type, id, defaults = {} }) {
       {scope.map((row, i) => {
         const up = (k, v) => setScope(rows => rows.map(x => x.key === row.key ? { ...x, [k]: v } : x));
         return (
-          <Card key={row.key} style={{ padding: 12, gap: 10, backgroundColor: '#faf8f5', borderColor: '#ece5dd' }}>
+          <Card key={row.key} style={{ padding: 12, gap: 10, backgroundColor: '#f7f8fa', borderColor: '#eceef1' }}>
             <Row><T w={600} style={{ flex: 1 }}>Line {i + 1}</T><IconBtn name="x" label="Remove deliverable" plain size={18} onPress={() => setScope(rows => rows.filter(x => x.key !== row.key))} /></Row>
             <Select label="Deliverable type" value={row.title} onChange={v => up('title', v)} options={os.deliverableOptions(row.title).map(x => [x, x])} />
             <Two>
@@ -293,7 +293,7 @@ export function RecordForm({ type, id, defaults = {} }) {
         {actions.map((a, i) => {
           const up = patch => setActions(rows => rows.map(x => x.key === a.key ? { ...x, ...patch } : x));
           return (
-            <Card key={a.key} style={{ padding: 12, gap: 10, backgroundColor: '#f8faf6', borderColor: '#e3e9df' }}>
+            <Card key={a.key} style={{ padding: 12, gap: 10, backgroundColor: '#f7f8fa', borderColor: '#eceef1' }}>
               <Row><T w={600} style={{ flex: 1 }}>Action {i + 1}</T><Btn small variant="text" color={C.late} label="Remove" onPress={() => setActions(rows => rows.filter(x => x.key !== a.key))} /></Row>
               <Select label="Action" value={a.type} onChange={v => setActions(rows => rows.map(x => x.key === a.key ? { key: a.key, type: v, ...ACTION_DEFAULTS[v], ...(v === 'webhook' ? { connection_id: os.records('connection')[0]?.id ?? '' } : {}) } : x))} options={['create_task', 'email', 'webhook', 'update_status']} />
               {a.type === 'email' && <>

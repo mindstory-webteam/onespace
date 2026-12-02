@@ -9,19 +9,19 @@ import { initials, title as titleCase } from '../lib/format';
 
 export const MAX_W = 760;
 
-export function T({ w = 400, size = 14, color = C.ink, style, children, center, ls, lh, ...rest }) {
+export function T({ w = 400, size = 14.5, color = C.ink, style, children, center, ls, lh, ...rest }) {
   return (
     <Text {...rest} style={[{ fontFamily: F[w], fontSize: size, color, lineHeight: lh || Math.round(size * 1.45), letterSpacing: ls, textAlign: center ? 'center' : undefined }, style]}>
       {children}
     </Text>
   );
 }
-export const Eyebrow = ({ children, style, color = C.muted }) => <T w={600} size={10} ls={1.4} color={color} style={style}>{[].concat(children ?? '').join('').toUpperCase()}</T>;
-export const H1 = ({ children, size = 28, style }) => <T w={600} size={size} ls={-0.9} lh={Math.round(size * 1.15)} style={[{ marginTop: 4 }, style]}>{children}</T>;
-export const H2 = ({ children, style, size = 16, ...rest }) => <T w={600} size={size} ls={-0.3} style={style} {...rest}>{children}</T>;
-export const Sub = ({ children, style }) => <T size={13} color={C.muted} style={[{ marginTop: 6 }, style]}>{children}</T>;
-export const Small = ({ children, style, color = C.muted, ...rest }) => <T size={12} color={color} style={style} {...rest}>{children}</T>;
-export const Hint = ({ children, style }) => <T size={12} color="#77716b" lh={18} style={[{ marginTop: 8 }, style]}>{children}</T>;
+export const Eyebrow = ({ children, style, color = C.muted }) => <T w={600} size={12} color={color} style={style}>{[].concat(children ?? '').join('')}</T>;
+export const H1 = ({ children, size = 28, style }) => <T w={700} size={size} ls={-0.8} lh={Math.round(size * 1.15)} style={[{ marginTop: 2 }, style]}>{children}</T>;
+export const H2 = ({ children, style, size = 17, ...rest }) => <T w={700} size={size} ls={-0.3} style={style} {...rest}>{children}</T>;
+export const Sub = ({ children, style }) => <T size={14} color={C.muted} style={[{ marginTop: 6 }, style]}>{children}</T>;
+export const Small = ({ children, style, color = C.muted, ...rest }) => <T size={12.5} color={color} style={style} {...rest}>{children}</T>;
+export const Hint = ({ children, style }) => <T size={12.5} color={C.muted} lh={18} style={[{ marginTop: 8 }, style]}>{children}</T>;
 export const Prose = ({ children, style }) => <T size={14} color={C.body} lh={21} style={style} selectable>{children}</T>;
 
 export function Badge({ s, text, tone }) {
@@ -29,7 +29,7 @@ export function Badge({ s, text, tone }) {
   return (
     <View style={[st.badge, { backgroundColor: bg }]}>
       <View style={[st.dot, { backgroundColor: fg }]} />
-      <T w={500} size={11} color={fg} lh={14} numberOfLines={1}>{text ?? titleCase(s)}</T>
+      <T w={600} size={11.5} color={fg} lh={15} numberOfLines={1}>{text ?? titleCase(s)}</T>
     </View>
   );
 }
@@ -42,7 +42,7 @@ export function Btn({ label, onPress, variant = 'default', icon, disabled, busy,
       style={({ pressed }) => [st.btn, small && st.btnSmall, primary && st.btnPrimary, text && st.btnText, full && { alignSelf: 'stretch' },
         (disabled || busy) && { opacity: 0.5 }, pressed && { opacity: 0.75 }, style]}>
       {busy ? <ActivityIndicator size="small" color={fg} /> : icon ? <Icon name={icon} size={18} color={fg} /> : null}
-      {!!label && <T w={600} size={small ? 13 : 14} color={fg} numberOfLines={2} center style={{ flexShrink: 1 }}>{label}</T>}
+      {!!label && <T w={600} size={small ? 13.5 : 15} color={fg} numberOfLines={2} center style={{ flexShrink: 1 }}>{label}</T>}
     </Pressable>
   );
 }
@@ -63,8 +63,8 @@ export function Li({ main, sub, left, right, chev = true, first, onPress, childr
     <>
       {left}
       <View style={{ flex: 1, minWidth: 0 }}>
-        {typeof main === 'string' ? <T w={600} size={14} color={mainColor || C.ink}>{main}</T> : main}
-        {!!sub && (typeof sub === 'string' ? <Small style={{ marginTop: 2 }}>{sub}</Small> : sub)}
+        {typeof main === 'string' ? <T w={700} size={14.5} color={mainColor || C.ink}>{main}</T> : main}
+        {!!sub && (typeof sub === 'string' ? <Small style={{ marginTop: 3 }}>{sub}</Small> : sub)}
         {children}
       </View>
       {right}
@@ -73,7 +73,7 @@ export function Li({ main, sub, left, right, chev = true, first, onPress, childr
   );
   const style = [st.li, first && { borderTopWidth: 0 }, { alignItems: align }];
   if (!onPress) return <View style={style}>{body}</View>;
-  return <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [...style, pressed && { backgroundColor: '#faf8f5' }]}>{body}</Pressable>;
+  return <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [...style, pressed && { backgroundColor: C.bg }]}>{body}</Pressable>;
 }
 
 // A card of rows; the first row never draws a top border.
@@ -82,14 +82,28 @@ export function List({ items, render, empty }) {
   return <Card>{items.map((x, i) => render(x, i === 0, i))}</Card>;
 }
 
-export function Stat({ label, value, sub, warn, compact }) {
+const STAT_ICON = { warn: ['#fff0e4', '#9a4a07'], info: ['#eaf1ff', '#2f55a8'], ok: ['#e8f5ec', '#22693a'], nt: ['#f1f2f4', '#50555c'] };
+
+// A number card. With `icon`, a tinted icon circle sits above the number (Home tiles).
+export function Stat({ label, value, sub, warn, compact, icon, tone }) {
   const len = String(value).length;
-  const size = compact ? (len > 11 ? 14 : len > 8 ? 17 : 22) : (len > 13 ? 18 : 24);
+  const size = compact ? (len > 11 ? 14 : len > 8 ? 17 : 22) : (len > 13 ? 18 : 26);
+  const [ibg, ifg] = STAT_ICON[tone || (warn ? 'warn' : 'nt')];
+  if (icon) return (
+    <Card style={{ padding: 14, flex: 1, minWidth: 0, gap: 10 }}>
+      <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: ibg, alignItems: 'center', justifyContent: 'center' }}><Icon name={icon} size={18} color={ifg} /></View>
+      <View>
+        <T w={700} size={len > 6 ? 20 : 26} ls={-0.8} lh={30} numberOfLines={1} adjustsFontSizeToFit>{String(value)}</T>
+        <T w={600} size={13} numberOfLines={2} style={{ marginTop: 2 }}>{label}</T>
+        {!!sub && <Small numberOfLines={1}>{sub}</Small>}
+      </View>
+    </Card>
+  );
   return (
-    <Card highlight={warn} style={{ padding: compact ? 12 : 14, flex: 1, minWidth: 0 }}>
-      <Small numberOfLines={2}>{label}</Small>
-      <T w={600} size={size} ls={-0.6} style={{ marginTop: compact ? 2 : 4 }} numberOfLines={1} adjustsFontSizeToFit>{String(value)}</T>
-      {!!sub && <T size={11} color={C.muted} style={{ marginTop: 2 }}>{sub}</T>}
+    <Card highlight={warn} style={{ padding: compact ? 12 : 16, flex: 1, minWidth: 0 }}>
+      <T w={600} size={12.5} color={C.muted} numberOfLines={2}>{label}</T>
+      <T w={700} size={size} ls={-0.8} style={{ marginTop: compact ? 2 : 6 }} numberOfLines={1} adjustsFontSizeToFit>{String(value)}</T>
+      {!!sub && <Small style={{ marginTop: 2 }}>{sub}</Small>}
     </Card>
   );
 }
@@ -107,12 +121,12 @@ export function Stats({ children, cols = 2 }) {
 
 export function Section({ title, action, onAction, children, right, style }) {
   return (
-    <View style={[{ paddingTop: 18, paddingHorizontal: 20 }, style]}>
+    <View style={[{ paddingTop: 24, paddingHorizontal: 20 }, style]}>
       {(title || action || right) && (
-        <View style={[st.row, { justifyContent: 'space-between', marginBottom: 10 }]}>
+        <View style={[st.row, { justifyContent: 'space-between', marginBottom: 12 }]}>
           <H2 style={{ flex: 1 }}>{title}</H2>
           {right}
-          {!!action && <Pressable onPress={onAction} hitSlop={8} accessibilityRole="link"><T w={500} size={13} color={C.activeText}>{action}</T></Pressable>}
+          {!!action && <Pressable onPress={onAction} hitSlop={8} accessibilityRole="link" style={[st.row, { gap: 2 }]}><T w={600} size={13.5} color={C.activeText}>{action}</T><Icon name="chev" size={16} color={C.activeText} /></Pressable>}
         </View>
       )}
       {children}
@@ -127,7 +141,7 @@ export function Chips({ items, value, onChange }) {
         const on = String(v) === String(value);
         return (
           <Pressable key={String(v)} onPress={() => onChange(v)} accessibilityRole="button" accessibilityState={{ selected: on }} style={[st.chip, on && st.chipOn]}>
-            <T w={on ? 600 : 400} size={13} color={on ? C.activeText : C.body}>{l}</T>
+            <T w={on ? 700 : 500} size={13.5} color={on ? C.activeText : C.body}>{l}</T>
           </Pressable>
         );
       })}
@@ -140,7 +154,7 @@ export function Segmented({ items, value, onChange }) {
     <View style={st.seg}>
       {items.map(([v, l]) => (
         <Pressable key={v} onPress={() => onChange(v)} accessibilityRole="button" accessibilityState={{ selected: v === value }} style={[st.segItem, v === value && st.segOn]}>
-          <T w={v === value ? 600 : 400} size={13} color={v === value ? C.ink : '#5f5a55'}>{l}</T>
+          <T w={v === value ? 700 : 500} size={13} color={v === value ? C.ink : C.muted}>{l}</T>
         </Pressable>
       ))}
     </View>
@@ -150,9 +164,9 @@ export function Segmented({ items, value, onChange }) {
 export function Empty({ text, sub, children }) {
   return (
     <Card style={{ paddingVertical: 28, paddingHorizontal: 20, alignItems: 'center' }}>
-      <T size={28} color="#c9bfb4">◎</T>
-      <T w={600} size={15} color="#5c554e" center style={{ marginTop: 6 }}>{text}</T>
-      {!!sub && <T size={13} color="#827b74" center style={{ marginTop: 4 }}>{sub}</T>}
+      <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: C.peach, alignItems: 'center', justifyContent: 'center' }}><Icon name="check" size={22} color={C.activeText} /></View>
+      <T w={700} size={15} color={C.ink} center style={{ marginTop: 10 }}>{text}</T>
+      {!!sub && <T size={13} color={C.muted} center style={{ marginTop: 4 }}>{sub}</T>}
       {children && <View style={{ marginTop: 12, alignSelf: 'stretch', alignItems: 'center' }}>{children}</View>}
     </Card>
   );
@@ -163,14 +177,14 @@ export const Info = ({ children, style }) => (
 );
 
 export const Mono = ({ name, size = 36, accent }) => (
-  <View style={[st.mono, { width: size, height: size, borderRadius: size / 4 }, accent && { backgroundColor: C.active, borderColor: C.activeLine }]}>
-    <T w={600} size={size > 40 ? 15 : 12} color={accent ? C.activeText : C.monoText}>{accent ? '↗' : initials(name)}</T>
+  <View style={[st.mono, { width: size, height: size, borderRadius: size / 2 }, accent && { backgroundColor: C.active, borderColor: C.active }]}>
+    {accent ? <Icon name="check" size={Math.round(size * 0.45)} color={C.activeText} /> : <T w={700} size={size > 40 ? 15 : 12.5} color={C.monoText}>{initials(name)}</T>}
   </View>
 );
 
 export const Avatar = ({ name, size = 32, dark }) => (
-  <View style={[st.avatar, { width: size, height: size, borderRadius: size / 2 }, dark && { backgroundColor: C.ink }]}>
-    <T w={600} size={Math.max(9, Math.round(size * 0.34))} color={dark ? '#fff' : C.avatarText}>{initials(name)}</T>
+  <View style={[st.avatar, { width: size, height: size, borderRadius: size / 2 }, dark && { backgroundColor: C.primary }]}>
+    <T w={700} size={Math.max(9, Math.round(size * 0.34))} color={dark ? '#fff' : C.avatarText}>{initials(name)}</T>
   </View>
 );
 
@@ -178,7 +192,7 @@ export const Progress = ({ value }) => (
   <View style={st.track}><View style={[st.bar, { width: Math.max(0, Math.min(100, value)) + '%' }]} /></View>
 );
 
-export const Dot = ({ color = C.calm }) => <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: color }} />;
+export const Dot = ({ color = C.calm }) => <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: color }} />;
 
 export function DetailGrid({ pairs }) {
   return (
@@ -199,8 +213,8 @@ export function Search({ value, onChange, placeholder, right }) {
     <View style={[st.row, { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 10, gap: 8 }]}>
       <View style={st.search}>
         <Icon name="search" size={18} color={C.muted} />
-        <TextInput value={value} onChangeText={onChange} placeholder={placeholder} placeholderTextColor="#9a948d" accessibilityLabel={placeholder}
-          style={{ flex: 1, minWidth: 0, fontFamily: F[400], fontSize: 15, color: C.ink, paddingVertical: 10 }} autoCorrect={false} />
+        <TextInput value={value} onChangeText={onChange} placeholder={placeholder} placeholderTextColor={C.faint} accessibilityLabel={placeholder}
+          style={{ flex: 1, minWidth: 0, fontFamily: F[400], fontSize: 16, color: C.ink, paddingVertical: 12 }} autoCorrect={false} />
       </View>
       {right}
     </View>
@@ -217,7 +231,7 @@ export const Loading = ({ text = 'Opening Onespace…' }) => (
 // Page header used by tab screens: eyebrow, title, subtitle and right-hand actions.
 export function Top({ eyebrow, title, sub, right }) {
   return (
-    <View style={[st.row, { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 4, alignItems: 'flex-start', gap: 12 }]}>
+    <View style={[st.row, { paddingHorizontal: 20, paddingTop: 22, paddingBottom: 6, alignItems: 'flex-start', gap: 12 }]}>
       <View style={{ flex: 1, minWidth: 0 }}>
         {!!eyebrow && <Eyebrow>{eyebrow}</Eyebrow>}
         <H1>{title}</H1>
@@ -233,8 +247,8 @@ export const goBack = () => (router.canGoBack() ? router.back() : router.replace
 // Top bar for pushed screens: back, centred title, right actions.
 export function Bar({ title, right, onBack = goBack, back = true }) {
   return (
-    <View style={[st.row, { paddingHorizontal: 12, paddingVertical: 10, gap: 6 }]}>
-      {back ? <IconBtn name="back" label="Back" plain size={22} onPress={onBack} /> : <View style={{ width: 44 }} />}
+    <View style={[st.row, { paddingHorizontal: 16, paddingVertical: 10, gap: 8 }]}>
+      {back ? <IconBtn name="back" label="Back" size={20} color={C.ink} onPress={onBack} /> : <View style={{ width: 44 }} />}
       <H2 style={{ flex: 1, textAlign: 'center' }} numberOfLines={1}>{title}</H2>
       <View style={[st.row, { minWidth: 44, justifyContent: 'flex-end', gap: 6 }]}>{right}</View>
     </View>
@@ -242,13 +256,15 @@ export function Bar({ title, right, onBack = goBack, back = true }) {
 }
 
 // Scrollable page with pull-to-refresh, an optional sticky footer and a floating action button.
-export function Page({ children, header, footer, fab, onRefresh, scroll = true, bg = C.bg }) {
+// `topColor` paints the status-bar area (Home's peach header) while the page stays `bg`.
+export function Page({ children, header, footer, fab, onRefresh, scroll = true, bg = C.bg, topColor }) {
   const [refreshing, setRefreshing] = useState(false);
   const insets = useSafeAreaInsets();
   const refresh = onRefresh && (async () => { setRefreshing(true); try { await onRefresh(); } catch { /* toast shown by caller */ } finally { setRefreshing(false); } });
   const inner = <View style={st.inner}>{header}{children}</View>;
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: bg }} edges={['top', 'left', 'right']}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: bg }} edges={topColor ? ['left', 'right'] : ['top', 'left', 'right']}>
+      {!!topColor && <View style={{ height: insets.top, backgroundColor: topColor }} />}
       {scroll ? (
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: (footer ? 24 : 32) + (fab ? 72 : 0) }}
           refreshControl={refresh ? <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={C.primary} colors={[C.primary]} /> : undefined}>
@@ -277,26 +293,26 @@ export const Pad = ({ children, style }) => <View style={[{ paddingHorizontal: 2
 export const st = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center' },
   inner: { width: '100%', maxWidth: MAX_W, alignSelf: 'center' },
-  badge: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 3, paddingHorizontal: 8, borderRadius: 20, alignSelf: 'flex-start' },
-  dot: { width: 5, height: 5, borderRadius: 3 },
-  btn: { minHeight: 44, paddingHorizontal: 16, borderRadius: R.button, borderWidth: 1, borderColor: C.input, backgroundColor: C.paper, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  btnSmall: { minHeight: 38, paddingHorizontal: 12 },
+  badge: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 3, paddingHorizontal: 9, borderRadius: 8, alignSelf: 'flex-start' },
+  dot: { width: 6, height: 6, borderRadius: 2 },
+  btn: { minHeight: 48, paddingHorizontal: 18, borderRadius: R.button, borderWidth: 1, borderColor: C.input, backgroundColor: C.paper, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  btnSmall: { minHeight: 38, paddingHorizontal: 12, borderRadius: 10 },
   btnPrimary: { backgroundColor: C.primary, borderColor: C.primary },
   btnText: { borderWidth: 0, backgroundColor: 'transparent', paddingHorizontal: 8 },
   ib: { width: 44, height: 44, borderRadius: 12, borderWidth: 1, borderColor: C.line, backgroundColor: C.paper, alignItems: 'center', justifyContent: 'center' },
   card: { backgroundColor: C.paper, borderWidth: 1, borderColor: C.line, borderRadius: R.card, overflow: 'hidden' },
   highlight: { backgroundColor: C.highlight, borderColor: C.highlightLine },
-  li: { flexDirection: 'row', gap: 12, paddingVertical: 13, paddingHorizontal: 16, borderTopWidth: 1, borderTopColor: C.lineSoft, minHeight: 56 },
-  chip: { minHeight: 36, paddingHorizontal: 14, borderRadius: R.chip, borderWidth: 1, borderColor: C.input, backgroundColor: C.paper, justifyContent: 'center' },
+  li: { flexDirection: 'row', gap: 12, paddingVertical: 14, paddingHorizontal: 16, borderTopWidth: 1, borderTopColor: C.lineSoft, minHeight: 60 },
+  chip: { minHeight: 38, paddingHorizontal: 14, borderRadius: R.chip, borderWidth: 1, borderColor: C.input, backgroundColor: C.paper, justifyContent: 'center' },
   chipOn: { backgroundColor: C.active, borderColor: C.activeLine },
-  seg: { flexDirection: 'row', gap: 2, borderWidth: 1, borderColor: '#e1e5e2', borderRadius: 9, padding: 3, backgroundColor: '#f0f3f0' },
-  segItem: { paddingVertical: 6, paddingHorizontal: 12, borderRadius: 7 },
-  segOn: { backgroundColor: C.paper },
-  mono: { alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: C.monoLine, backgroundColor: C.mono },
+  seg: { flexDirection: 'row', gap: 2, borderRadius: 12, padding: 3, backgroundColor: '#eef0f3' },
+  segItem: { paddingVertical: 7, paddingHorizontal: 14, borderRadius: 9 },
+  segOn: { backgroundColor: C.paper, shadowColor: '#1b1d21', shadowOpacity: 0.06, shadowRadius: 3, shadowOffset: { width: 0, height: 1 }, elevation: 1 },
+  mono: { alignItems: 'center', justifyContent: 'center', borderWidth: 0, borderColor: C.monoLine, backgroundColor: C.mono },
   avatar: { alignItems: 'center', justifyContent: 'center', backgroundColor: C.avatar },
-  track: { height: 4, borderRadius: 4, backgroundColor: C.track, overflow: 'hidden' },
-  bar: { height: 4, borderRadius: 4, backgroundColor: C.progress },
-  search: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, borderWidth: 1, borderColor: C.input, borderRadius: R.button, backgroundColor: C.paper, paddingHorizontal: 12 },
+  track: { height: 6, borderRadius: 6, backgroundColor: C.track, overflow: 'hidden' },
+  bar: { height: 6, borderRadius: 6, backgroundColor: C.progress },
+  search: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48, borderWidth: 1, borderColor: C.input, borderRadius: R.button, backgroundColor: C.paper, paddingHorizontal: 14 },
   footer: { backgroundColor: C.paper, borderTopWidth: 1, borderTopColor: C.line, paddingTop: 12 },
-  fab: { position: 'absolute', right: 20, width: 56, height: 56, borderRadius: 18, backgroundColor: C.primary, alignItems: 'center', justifyContent: 'center', shadowColor: C.primary, shadowOpacity: 0.3, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 6 },
+  fab: { position: 'absolute', right: 20, width: 56, height: 56, borderRadius: 18, backgroundColor: C.primary, alignItems: 'center', justifyContent: 'center', shadowColor: C.primary, shadowOpacity: 0.35, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 6 },
 });
