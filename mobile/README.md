@@ -20,6 +20,17 @@ Approved designs: https://claude.ai/artifact/1yoWvms6xjgJWvNLwnS4Vi
 
 Device features: camera / photo library (profile photo, evidence screenshots), print and “Share as PDF” for agreements and reports, CSV export through the share sheet (funds, billing), pull-to-refresh everywhere, deep links (`onespace://record/12`).
 
+### Roles and HR (0.5)
+
+The bottom tabs follow the signed-in role:
+
+- **Main Admin:** Home, My work, +, Delivery, Approvals, More
+- **HR:** Home, Employees, Attendance, Leave, More
+- **Team Head:** Home, Team, +, Delivery, Approvals, More
+- **Team Member:** Home, My tasks, Attendance, Leave, More
+
+Punching in asks once for location permission (`expo-location`). If the person says no, the punch is still saved without a location. Because `expo-location` is a new native module, make a new development or store build (EAS) after updating; Expo Go already includes it.
+
 ## 2. Folder layout
 
 ```

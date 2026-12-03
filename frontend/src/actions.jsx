@@ -3,6 +3,7 @@ import { title } from './lib/format.js';
 import { api } from './lib/api.js';
 import { Details } from './dialogs/Details.jsx';
 import { RecordEditor } from './dialogs/RecordEditor.jsx';
+import { PersonEditor } from './pages/HR.jsx';
 import { BillingEditor, CreateMenu, FlowsEditor, SimpleForm, TemplateEditor, WorkflowForm } from './dialogs/Misc.jsx';
 
 export function openDetails(os, r) {
@@ -15,6 +16,7 @@ export function openEdit(os, type, r = null, defaults = {}) {
 }
 
 export function openSimpleForm(os, kind, id = 0) {
+  if (kind === 'person') { os.openDialog(id ? 'Edit access' : 'Add person', () => <PersonEditor id={id} />); return; }
   os.openDialog(({ ledger: 'Record funds entry', time: 'Log time', person: id ? 'Edit access' : 'Add person', reverse: 'Reverse entry' })[kind],
     () => <SimpleForm kind={kind} id={id} />);
 }

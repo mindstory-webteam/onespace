@@ -41,9 +41,14 @@ def seed_demo() -> None:
             people = {}
             for email, name, role in [("anna@example.test", "Anna Mathew", "onespace_member"),
                                       ("rohan@example.test", "Rohan Dev", "onespace_manager"),
-                                      ("neel@example.test", "Neel Thomas", "onespace_member")]:
+                                      ("neel@example.test", "Neel Thomas", "onespace_member"),
+                                      ("hema@example.test", "Hema Nair", "onespace_hr")]:
                 u = security.user_by_email(email)
                 people[name] = u["id"] if u else security.create_user(email, name, [role], verified=True)
+            # Teams and reporting lines for the HR module: Anna and Neel report to Rohan (Team Head).
+            db.run("UPDATE users SET team='Design', reports_to=? WHERE id IN (?,?)", (people["Rohan Dev"], people["Anna Mathew"], people["Neel Thomas"]))
+            db.run("UPDATE users SET team='Design' WHERE id=?", (people["Rohan Dev"],))
+            db.run("UPDATE users SET team='HR' WHERE id=?", (people["Hema Nair"],))
             today = store.today()
             month = today[:7]
             ins = store.insert

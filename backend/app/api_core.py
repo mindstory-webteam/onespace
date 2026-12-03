@@ -1,11 +1,12 @@
 """Core REST handlers (Onespace_API)."""
 import copy
+import json
 import re
 import sqlite3
 import time as _time
 from zoneinfo import available_timezones
 
-from . import VERSION, account, automation, db, delivery, mailer, policy, security, store, workflow
+from . import VERSION, account, automation, db, delivery, hr, mailer, policy, security, store, workflow
 from .security import can, current_user, uid
 from .util import (ApiError, absint, boolval, denied, err, gmnow, https_url, iso_now, is_email, is_numeric, key,
                    sanitize_email, text, textarea, to_int, valid_date)
@@ -35,7 +36,7 @@ FIELDS = {
     "connection": ["provider", "endpoint", "secret", "description"],
     "automation": ["trigger", "filter_type", "filter_status", "actions"],
 }
-ROLES = ["onespace_admin", "onespace_manager", "onespace_member", "onespace_finance", "onespace_client"]
+ROLES = ["onespace_admin", "onespace_manager", "onespace_member", "onespace_finance", "onespace_client", "onespace_hr"]
 
 
 def bootstrap() -> dict:
@@ -50,9 +51,13 @@ def bootstrap() -> dict:
         for u in security.all_users():
             if not security.user_can(u, "onespace_access"):
                 continue
-            team.append({"id": u["id"], "name": u["name"], "roles": u["roles"], "email": u["email"] if team_cap else "",
-                         "client_id": int(u["client_id"]) if team_cap else 0,
-                         "verified": (u["verified_email"] or "") == u["email"].lower(), "capacity": float(u["daily_hours"] or 8)})
+            see_contact = team_cap or hr.is_hr()
+            team.append({"id": u["id"], "name": u["name"], "roles": u["roles"], "email": u["email"] if see_contact else "",
+                         "client_id": int(u["client_id"]) if see_contact else 0,
+                         "verified": (u["verified_email"] or "") == u["email"].lower(), "capacity": float(u["daily_hours"] or 8),
+                         "role": hr.role_key(u), "owner": bool(u["is_owner"]), "team": u.get("team") or "",
+                         "reports_to": int(u.get("reports_to") or 0), "job_title": u.get("job_title") or "",
+                         "phone": (u.get("phone") or "") if see_contact else ""})
     ledger = []
     if (finance and not client) or (client and "funds" in policy.portal_sections()):
         ledger = (db.q("SELECT id,client_id,campaign_id,kind,amount_minor,currency,entry_date,note,reversal_of FROM ledger WHERE client_id=? ORDER BY id DESC",
@@ -70,8 +75,12 @@ def bootstrap() -> dict:
     audit = db.q("SELECT * FROM audit ORDER BY id DESC LIMIT 100") if policy.admin() else []
     return {
         "user": {"id": user["id"], "name": user["name"], "client": client, "client_id": policy.client_id(),
-                 "portal_sections": policy.portal_sections() if client else []},
-        "permissions": {"manage": manager, "finance": finance, "team": team_cap, "settings": policy.admin()},
+                 "portal_sections": policy.portal_sections() if client else [],
+                 "role": hr.role_key(user), "team": user.get("team") or "", "reports_to": int(user.get("reports_to") or 0),
+                 "job_title": user.get("job_title") or ""},
+        "permissions": {"manage": manager, "finance": finance, "team": team_cap, "settings": policy.admin(),
+                        "hr": hr.is_hr(), "head": hr.role_key(user) == "head"},
+        "hr": hr.boot_block(),
         "records": records, "team": team, "ledger": ledger, "time": time_rows, "timer": timer, "settings": s,
         "jobs": jobs, "audit": audit, "version": VERSION, "update_url": "",
         "delivery_config": delivery.config() if not client else None, "profile": account.profile(),
@@ -444,11 +453,18 @@ def timer(b: dict) -> dict:
 
 
 def team(b: dict) -> dict:
-    if not can("onespace_team") or policy.client():
+    if policy.client() or not (can("onespace_team") or hr.is_hr()):
         raise denied()
     role = b.get("role") or ""
     if role not in ROLES:
         raise err("Choose an Onespace role.")
+    if role == "onespace_admin" and not policy.admin():
+        raise err("Only a Main Admin can make someone a Main Admin.", 403)
+    roles = [role]
+    if b.get("finance") and role not in ("onespace_client", "onespace_finance", "onespace_admin"):
+        if not policy.admin():
+            raise err("Only a Main Admin can give Finance access.", 403)
+        roles.append("onespace_finance")
     cid = absint(b.get("client_id"))
     if role == "onespace_client":
         c = store.get(cid)
@@ -468,21 +484,36 @@ def team(b: dict) -> dict:
             raise err("Edit this account through the server command line (python -m app.cli).")
         if not set(u["roles"]) & set(ROLES):
             raise err("Only existing Onespace accounts can be changed here.")
-        db.run("UPDATE users SET roles=?, name=? WHERE id=?", (f'["{role}"]', name or u["name"], pid))
+        if ("onespace_admin" in u["roles"]) and not policy.admin():
+            raise err("Only a Main Admin can change another Main Admin.", 403)
+        db.run("UPDATE users SET roles=?, name=? WHERE id=?", (json.dumps(roles), name or u["name"], pid))
     else:
         if not name or not is_email(email):
             raise err("Add a name and valid email.")
         if security.email_exists(email):
             raise err("This email already has an account. Edit that person instead.")
-        pid = security.create_user(email, name, [role])
+        pid = security.create_user(email, name, roles)
     db.run("UPDATE users SET client_id=?, daily_hours=? WHERE id=?", (cid, float(hours), pid))
+    if role != "onespace_client":
+        boss = absint(b.get("reports_to"))
+        if boss and (boss == pid or not policy.eligible(boss)):
+            raise err("Reports to must be another agency person.")
+        seen, cur = {pid}, boss
+        while cur:  # refuse loops such as A reports to B and B reports to A
+            if cur in seen:
+                raise err("That reporting line would make a loop.")
+            seen.add(cur)
+            cur = int((security.get_user(cur) or {}).get("reports_to") or 0)
+        db.run("UPDATE users SET team=?, reports_to=?, job_title=? WHERE id=?",
+               (text(b.get("team")), boss, text(b.get("job_title")) if "job_title" in b else (security.get_user(pid) or {}).get("job_title", ""), pid))
     if b.get("send_invite"):
         u = security.get_user(pid)
         mailer.send(u["email"], "You have been invited to Onespace",
                     f"Hello {u['name']},\n\nAn Onespace account has been created for you.\n\n"
                     "Open the Onespace site and sign in with this email address. A one-time 6-digit code will be "
                     "emailed to you each time you sign in.\n\nIf you were not expecting this, ignore this email.")
-    store.audit("team.saved", pid, {"role": role, "client_id": cid})
+    store.audit("team.saved", pid, {"role": role, "roles": roles, "client_id": cid, "team": text(b.get("team")),
+                                    "reports_to": absint(b.get("reports_to"))})
     return {"id": pid}
 
 

@@ -85,7 +85,8 @@ def test_anonymous_api_access_denied():
 def test_owner_bootstrap_and_people():
     W["admin"] = admin = User("owner@agency.test")
     boot = admin.boot()
-    assert boot["permissions"] == {"manage": True, "finance": True, "team": True, "settings": True}
+    assert boot["permissions"] == {"manage": True, "finance": True, "team": True, "settings": True, "hr": True, "head": False}
+    assert boot["user"]["role"] == "admin"
     assert len(boot["delivery_config"]["templates"]) == 4, "Delivery defaults expose four reusable workflows"
     for email, name, role in [("rohan@agency.test", "Rohan Dev", "onespace_manager"), ("anna@agency.test", "Anna Mathew", "onespace_member"),
                               ("neel@agency.test", "Neel Thomas", "onespace_member"), ("fiona@agency.test", "Fiona Fin", "onespace_finance")]:

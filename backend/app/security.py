@@ -6,6 +6,7 @@ WordPress roles and capabilities are reproduced exactly:
   onespace_member   -> (access only)
   onespace_finance  -> finance
   onespace_client   -> (access only, portal rules apply)
+  onespace_hr       -> hr (employees, attendance, leave)
 The first administrator is an "owner" (the WordPress site administrator): every capability,
 and the account cannot be edited from the People screen.
 """
@@ -25,16 +26,18 @@ ROLE_NAMES = {
     "onespace_member": "Team member",
     "onespace_finance": "Finance",
     "onespace_client": "Client",
+    "onespace_hr": "HR",
 }
 ROLE_CAPS = {
-    "onespace_admin": {"onespace_manage", "onespace_finance", "onespace_delivery", "onespace_team", "onespace_settings"},
+    "onespace_admin": {"onespace_manage", "onespace_finance", "onespace_delivery", "onespace_team", "onespace_settings", "onespace_hr"},
     "onespace_manager": {"onespace_manage", "onespace_delivery"},
     "onespace_member": set(),
     "onespace_finance": {"onespace_finance"},
     "onespace_client": set(),
+    "onespace_hr": {"onespace_hr"},
 }
 OWNER_CAPS = {"onespace_access", "onespace_manage", "onespace_finance", "onespace_delivery", "onespace_team",
-              "onespace_settings", "manage_options", "update_plugins"}
+              "onespace_settings", "onespace_hr", "manage_options", "update_plugins"}
 
 _current: contextvars.ContextVar = contextvars.ContextVar("onespace_user", default=None)
 

@@ -124,7 +124,75 @@ CREATE TABLE IF NOT EXISTS jobs (
   last_error TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS attendance_logs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  employee_id INTEGER NOT NULL,
+  type TEXT NOT NULL CHECK (type IN ('in', 'out')),
+  timestamp TEXT NOT NULL,
+  work_date TEXT NOT NULL,
+  lat REAL DEFAULT NULL,
+  lng REAL DEFAULT NULL,
+  source TEXT NOT NULL DEFAULT 'web'
+);
+CREATE INDEX IF NOT EXISTS attendance_logs_day ON attendance_logs(employee_id, work_date);
+CREATE TABLE IF NOT EXISTS attendance_daily (
+  employee_id INTEGER NOT NULL,
+  date TEXT NOT NULL,
+  first_in TEXT DEFAULT NULL,
+  last_out TEXT DEFAULT NULL,
+  total_minutes INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'present',
+  PRIMARY KEY (employee_id, date)
+);
+CREATE TABLE IF NOT EXISTS leave_types (
+  code TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  yearly_quota REAL NOT NULL DEFAULT 0,
+  carry_forward INTEGER NOT NULL DEFAULT 0,
+  unlimited INTEGER NOT NULL DEFAULT 0,
+  deduct INTEGER NOT NULL DEFAULT 1,
+  active INTEGER NOT NULL DEFAULT 1
+);
+CREATE TABLE IF NOT EXISTS leave_balances (
+  employee_id INTEGER NOT NULL,
+  leave_type TEXT NOT NULL,
+  year INTEGER NOT NULL,
+  balance REAL NOT NULL,
+  availed REAL NOT NULL DEFAULT 0,
+  PRIMARY KEY (employee_id, leave_type, year)
+);
+CREATE TABLE IF NOT EXISTS leave_requests (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  code TEXT NOT NULL UNIQUE,
+  employee_id INTEGER NOT NULL,
+  type TEXT NOT NULL,
+  from_date TEXT NOT NULL,
+  to_date TEXT NOT NULL,
+  days REAL NOT NULL,
+  reason TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'pending',
+  approver_id INTEGER NOT NULL DEFAULT 0,
+  decided_by INTEGER NOT NULL DEFAULT 0,
+  decided_at TEXT NOT NULL DEFAULT '',
+  note TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS leave_requests_emp ON leave_requests(employee_id, status);
 """
+
+# Columns added after the first release. Each is added once, only if missing, so existing
+# databases keep their data (SQLite has no "ADD COLUMN IF NOT EXISTS").
+MIGRATIONS = [
+    ("users", "team", "TEXT NOT NULL DEFAULT ''"),
+    ("users", "reports_to", "INTEGER NOT NULL DEFAULT 0"),
+]
+
+
+def _migrate(c: sqlite3.Connection) -> None:
+    for table, column, ddl in MIGRATIONS:
+        cols = {r[1] for r in c.execute(f"PRAGMA table_info({table})").fetchall()}
+        if column not in cols:
+            c.execute(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}")
 
 
 def conn() -> sqlite3.Connection:
@@ -137,6 +205,7 @@ def conn() -> sqlite3.Connection:
         c.execute("PRAGMA journal_mode=WAL")
         c.execute("PRAGMA foreign_keys=ON")
         c.executescript(SCHEMA)
+        _migrate(c)
         _conn = c
     return _conn
 

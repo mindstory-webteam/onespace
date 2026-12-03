@@ -8,11 +8,11 @@ export function Team() {
   const ts = S.team.filter(u => !u.roles.includes('onespace_client'));
   const clients = S.team.filter(u => u.roles.includes('onespace_client'));
   return <>
-    <Header kicker="PEOPLE MAKE THE DIFFERENCE" heading="People" sub="Roles, assignments and recorded effort. No activity surveillance.">
-      {S.permissions.team && <Btn action="new-person" cls="button primary" onClick={() => openNew(os, 'person')}>+ Add person</Btn>}
+    <Header kicker="PEOPLE & HR" heading={S.permissions.hr && !S.permissions.settings ? "Employees" : "People"} sub="Roles, assignments and recorded effort. No activity surveillance.">
+      {(S.permissions.team || S.permissions.hr) && <Btn action="new-person" cls="button primary" onClick={() => openNew(os, 'person')}>+ Add person</Btn>}
     </Header>
     <section className="panel"><div className="table-wrap"><table>
-      <thead><tr><th>Person</th><th>Role</th><th>Open tasks</th><th>Time this month</th><th>Delivered / on time</th><th>Daily capacity</th><th></th></tr></thead>
+      <thead><tr><th>Person</th><th>Role</th><th>Team · reports to</th><th>Open tasks</th><th>Time this month</th><th>Delivered / on time</th><th>Daily capacity</th><th></th></tr></thead>
       <tbody>{ts.map(u => {
         const delivered = os.records('task').filter(r => r.assigned_to === u.id && r.status === 'published' && r.data.published_at?.startsWith(month));
         const onTime = delivered.filter(r => r.due_date && r.data.published_at <= r.due_date).length;
@@ -21,9 +21,9 @@ export function Team() {
         return (
           <tr key={u.id}>
             <td><span className="person-chip"><span className="avatar">{initials(u.name)}</span><strong>{u.name}</strong></span></td>
-            <td>{roleNames[u.roles.find(r => roleNames[r])] || 'Administrator'}</td>
+            <td>{u.owner ? 'Main Admin (owner)' : roleNames[u.roles.find(r => r !== 'onespace_finance' && roleNames[r])] || roleNames.onespace_finance}{u.roles.includes('onespace_finance') && u.role !== 'admin' && !u.roles.every(r => r === 'onespace_finance') ? ' + Finance' : ''}</td><td>{u.team || '—'}<small>{u.reports_to ? 'Reports to ' + os.person(u.reports_to) : 'No manager'}</small></td>
             <td>{assigned.length}</td><td>{(mins / 60).toFixed(1)} h</td><td>{delivered.length} / {onTime}</td><td>{u.capacity} h</td>
-            <td>{S.permissions.team && <Btn action="edit-person" cls="text-button" data-id={u.id} onClick={() => openSimpleForm(os, 'person', u.id)}>Edit</Btn>}</td>
+            <td>{(S.permissions.team || S.permissions.hr) && !u.owner && u.id !== S.user.id && <Btn action="edit-person" cls="text-button" data-id={u.id} onClick={() => openSimpleForm(os, 'person', u.id)}>Edit</Btn>}</td>
           </tr>
         );
       })}</tbody>

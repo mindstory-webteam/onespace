@@ -18,7 +18,7 @@ export function People() {
   const ts = S.team.filter(u => !u.roles.includes('onespace_client'));
   const clients = S.team.filter(u => u.roles.includes('onespace_client'));
   return (
-    <Page onRefresh={os.refresh} header={<Bar title="People" right={S.permissions.team && <IconBtn name="plus" label="Add person" onPress={() => openNew('person')} />} />}>
+    <Page onRefresh={os.refresh} header={<Bar title={S.permissions.hr ? 'Employees' : 'People'} right={(S.permissions.team || S.permissions.hr) && <IconBtn name="plus" label="Add person" onPress={() => openNew('person')} />} />}>
       <View style={{ paddingHorizontal: 20 }}><Small>Roles, assignments and recorded effort. No activity surveillance.</Small></View>
       <Section title="Team">
         <List items={ts} render={(u, first) => {
@@ -27,8 +27,8 @@ export function People() {
           const mins = S.time.filter(t => +t.user_id === u.id && t.work_date.startsWith(month)).reduce((n, t) => n + (+t.minutes), 0);
           const assigned = os.records('task').filter(r => r.assigned_to === u.id && !['approved', 'published', 'archived'].includes(r.status));
           return (
-            <Li key={u.id} first={first} align="flex-start" onPress={S.permissions.team ? () => openSheet('person', { id: u.id }) : undefined}
-              left={<Avatar name={u.name} size={36} />} main={u.name} sub={roleNames[u.roles.find(r => roleNames[r])] || 'Administrator'}>
+            <Li key={u.id} first={first} align="flex-start" onPress={(S.permissions.team || S.permissions.hr) && !u.owner && u.id !== S.user.id ? () => openSheet('person', { id: u.id }) : undefined}
+              left={<Avatar name={u.name} size={36} />} main={u.name} sub={`${u.owner ? 'Main Admin' : roleNames[u.roles.find(r => r !== 'onespace_finance' && roleNames[r])] || roleNames.onespace_finance}${u.team ? ' · ' + u.team : ''}${u.reports_to ? ' · reports to ' + os.person(u.reports_to) : ''}`}>
               <Row style={{ marginTop: 8, flexWrap: 'wrap', columnGap: 14, rowGap: 4 }}>
                 <Small><T w={600} size={12}>{assigned.length}</T> open tasks</Small>
                 <Small><T w={600} size={12}>{(mins / 60).toFixed(1)} h</T> this month</Small>
@@ -42,7 +42,7 @@ export function People() {
       <Section title="Client portal access">
         <Small style={{ marginTop: -6, marginBottom: 10 }}>Each portal account is linked to one client.</Small>
         <List items={clients} empty={<Empty text="No client accounts yet" sub="Add a person with the Client role and choose their client." />}
-          render={(u, first) => <Li key={u.id} first={first} onPress={S.permissions.team ? () => openSheet('person', { id: u.id }) : undefined}
+          render={(u, first) => <Li key={u.id} first={first} onPress={(S.permissions.team || S.permissions.hr) && !u.owner && u.id !== S.user.id ? () => openSheet('person', { id: u.id }) : undefined}
             left={<Avatar name={u.name} size={36} />} main={u.name} sub={`${os.clientName(u.client_id)} · ${u.verified ? 'Email verified' : 'Awaiting first OTP verification'}`} />} />
       </Section>
     </Page>

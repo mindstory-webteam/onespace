@@ -13,6 +13,15 @@ The frontend keeps the original design. It uses the plugin's `app.css` unchanged
 
 ---
 
+## What's new in 0.5: roles and HR (phase 1)
+
+- **Four roles**, each with its own menu, home screen and permissions, on web and mobile: **Main Admin**, **HR** (new), **Team Head** and **Team Member**. Finance stays an add-on and the client portal is unchanged.
+- **People** now have a team, a reporting manager ("Reports to") and a job title. Set these in People, or in Roles & permissions (Main Admin).
+- **Attendance:** punch in and out with a live "Total hours today" timer. Location is optional. Times are stored in UTC and shown in India time. Late in is the first punch after the day start plus a grace period.
+- **Leave:** CL, SL, LOP, WH and WO balances; apply; overlap and balance checks. Requests go to the reporting manager, or to HR when no manager is set. Pending, Approved and Rejected tabs. Approval deducts the balance. HR configures leave types and attendance rules.
+- Every HR action is written to the Audit trail. Payroll, Claims and Policies appear as "coming later".
+- API details are in [docs/API.md](docs/API.md#roles-and-hr-05). New tables are created automatically when the server starts.
+
 ## Contents
 
 1. [How it fits together](#1-how-it-fits-together)

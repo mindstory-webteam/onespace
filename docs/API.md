@@ -96,3 +96,40 @@ TOKEN=$(curl -s -X POST $API/auth/verify -H 'Content-Type: application/json' -d 
 curl -s $API/bootstrap -H "Authorization: Bearer $TOKEN" | head -c 400
 curl -s -X POST $API/timer -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d '{"action":"start","task_id":7}'
 ```
+
+## Roles and HR (0.5)
+
+`GET /api/bootstrap` now also returns:
+
+- `user.role`: `admin` (Main Admin), `hr`, `head` (Team Head), `member` (Team Member) or `client`, plus `user.team`, `user.reports_to` and `user.job_title`.
+- `permissions.hr` and `permissions.head`.
+- `hr`: `{ "role", "leave_waiting", "scope_ids" }`. `leave_waiting` is the number of leave requests the signed-in person can decide.
+- Each `team[]` entry also has `role`, `owner`, `team`, `reports_to` and `job_title`.
+
+| Role | Based on | Sees |
+|---|---|---|
+| Main Admin | owner or `onespace_admin` | everything, plus roles, audit trail and settings |
+| HR | `onespace_hr` (new) | employees, everyone's attendance and leave, leave types and rules |
+| Team Head | `onespace_manager` | own team (direct reports): attendance, leave approvals, workload |
+| Team Member | `onespace_member` | own tasks, attendance and leave |
+
+Finance (`onespace_finance`) stays an add-on. `POST /api/team` accepts `team`, `reports_to`, `job_title` and `finance: true` (Main Admin only). HR can add and edit people but cannot create a Main Admin. Reporting loops are refused.
+
+All HR routes need an agency account. Times are stored in UTC (`2026-12-03T04:12:00Z`). Dates are local dates in the settings time zone (Asia/Kolkata by default).
+
+| Method and path | Body or query | Notes |
+|---|---|---|
+| `POST /api/hr/attendance/punch` | `{"type": "in"\|"out", "lat"?, "lng"?, "source": "web"\|"mobile"}` | No double punch-in; no punch-out without an open punch-in (`409`). Location is optional. |
+| `GET /api/hr/attendance/today` | — | `me` (logs, total minutes, `punched_in`), `team` (by scope), `counts`, `rules`, `scope`: `all`, `team` or `self` |
+| `GET /api/hr/attendance?date=YYYY-MM-DD` | — | Daily summary rows for everyone in scope |
+| `GET /api/hr/leave/balance?employee_id=&year=` | — | Defaults to yourself; others need scope |
+| `POST /api/hr/leave/apply` | `{"type": "CL", "from": "2026-12-07", "to": "2026-12-09", "reason"}` | Counts working days. Refuses leave over the balance (LOP excepted; pending requests reserve balance), overlapping dates (`409`) and ranges that cross a year boundary. Returns `LV-0000001`-style codes. Routed to `reports_to`; HR when none is set. |
+| `GET /api/hr/leave/requests?status=&scope=mine` | — | `requests` (with `can_decide`), `counts` by status, `waiting_for_me` |
+| `POST /api/hr/leave/requests/{id}/decision` | `{"action": "approve"\|"reject"\|"cancel", "note"}` | Approver or HR/Main Admin decides; nobody decides their own. A note is required to reject. Approve deducts the balance; reject changes nothing. Cancel is for your own pending request. |
+| `GET /api/hr/leave/types` / `POST /api/hr/leave/types` | `{"code", "name", "yearly_quota", "carry_forward", "unlimited", "deduct", "active"}` | Saving is for HR and Main Admin only |
+| `POST /api/hr/rules` | `{"day_start": "09:30", "late_grace": 15, "working_days": [0,1,2,3,4,5]}` | HR and Main Admin only. Late in = first punch after day start + grace. Days are Mon=0 … Sun=6. |
+| `GET /api/hr/overview` | — | Attendance today, own balance, leave waiting for you, own recent requests |
+
+Every punch, leave request, decision, leave type change and rule change is written to the Audit trail.
+
+New tables (created automatically on start): `attendance_logs`, `attendance_daily`, `leave_types`, `leave_balances`, `leave_requests`. The `users` table gains `team` and `reports_to`, added in place with existing data kept.

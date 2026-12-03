@@ -10,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from . import (VERSION, account, api_core, auth, automation, config, db, delivery, policy, security, store,
+from . import (VERSION, account, api_core, hr, auth, automation, config, db, delivery, policy, security, store,
                workflow)
 from .util import ApiError
 
@@ -226,6 +226,63 @@ def automations_run(request: Request):
 @app.post("/api/connections/{rid}/test")
 def connection_test(rid: int, request: Request):
     return call(request, api_core.connection_test, rid)
+
+
+# ---- HR: attendance and leave (agency users; scope checked inside) --------------------------
+
+@app.post("/api/hr/attendance/punch")
+def hr_punch(request: Request, b: dict | None = Body(None)):
+    return call(request, hr.punch, body(b), guard="agency")
+
+
+@app.get("/api/hr/attendance/today")
+def hr_today(request: Request):
+    return call(request, hr.today_view, guard="agency")
+
+
+@app.get("/api/hr/attendance")
+def hr_attendance(request: Request, date: str = ""):
+    return call(request, hr.attendance_day, date, guard="agency")
+
+
+@app.get("/api/hr/leave/balance")
+def hr_balance(request: Request, employee_id: int = 0, year: int = 0):
+    return call(request, hr.balance_view, employee_id, year, guard="agency")
+
+
+@app.post("/api/hr/leave/apply")
+def hr_apply(request: Request, b: dict | None = Body(None)):
+    return call(request, hr.apply, body(b), guard="agency")
+
+
+@app.get("/api/hr/leave/requests")
+def hr_requests(request: Request, status: str = "", scope: str = ""):
+    return call(request, hr.requests, status, scope, guard="agency")
+
+
+@app.post("/api/hr/leave/requests/{rid}/decision")
+def hr_decide(rid: int, request: Request, b: dict | None = Body(None)):
+    return call(request, hr.decide, rid, body(b), guard="agency")
+
+
+@app.get("/api/hr/leave/types")
+def hr_types(request: Request):
+    return call(request, hr.types_view, guard="agency")
+
+
+@app.post("/api/hr/leave/types")
+def hr_type_save(request: Request, b: dict | None = Body(None)):
+    return call(request, hr.type_save, body(b), guard="agency")
+
+
+@app.post("/api/hr/rules")
+def hr_rules(request: Request, b: dict | None = Body(None)):
+    return call(request, hr.rules_save, body(b), guard="agency")
+
+
+@app.get("/api/hr/overview")
+def hr_overview(request: Request):
+    return call(request, hr.overview, guard="agency")
 
 
 # ---- workflow (agency users only) ----------------------------------------------------------

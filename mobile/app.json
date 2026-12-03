@@ -36,6 +36,12 @@
           "photosPermission": "Onespace uses your photos to upload a profile picture or delivery evidence.",
           "cameraPermission": "Onespace uses the camera to capture delivery evidence and profile photos."
         }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Onespace records your approximate location when you punch in or out. You can say no and still punch."
+        }
       ]
     ],
     "scheme": "onespace",

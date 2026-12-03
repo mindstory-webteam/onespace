@@ -18,6 +18,7 @@ import { ProfilePage } from './pages/Profile.jsx';
 import { AuditPage } from './pages/Audit.jsx';
 import { MyWork, Monthly, Attention } from './delivery/Pages.jsx';
 import { AgreementPreview } from './dialogs/AgreementPreview.jsx';
+import { AdminPeopleStrip, AttendancePage, HeadHome, HRHome, LaterPage, LeavePage, MemberHome, MyTeamPage, ROLE_LABEL, RolesPage } from './pages/HR.jsx';
 
 const freshUi = () => ({ query: '', clientFilter: '', statusFilter: '', channelFilter: '', workKindFilter: '', invoiceFilter: '', billingData: null, auditData: null });
 
@@ -85,9 +86,30 @@ export default function App() {
   );
 
   const fmt = makeFormat(S);
-  const allowed = () => S.user.client
-    ? ['home', 'profile', ...['work', 'campaigns', 'agreements', 'funds', 'reports'].filter(p => !S.user.portal_sections || S.user.portal_sections.includes(({ work: 'task', campaigns: 'campaign', agreements: 'agreement', funds: 'funds', reports: 'report' })[p]))]
-    : ['home', 'mywork', ...(S.permissions.manage ? ['monthly'] : []), 'attention', 'approvals', 'clients', 'work', 'campaigns', ...(S.permissions.manage || S.permissions.finance ? ['agreements'] : []), ...(S.permissions.finance ? ['funds'] : []), ...(S.permissions.manage || S.permissions.finance ? ['billing'] : []), ...(S.permissions.manage || S.permissions.finance ? ['reports'] : []), ...(S.permissions.manage || S.permissions.team ? ['team'] : []), 'time', 'profile', ...(S.permissions.settings ? ['audit', 'settings'] : [])];
+  // Role-based menu: each role gets its own groups. Pages also check permissions on the server.
+  const P = S.permissions, role = S.user.role;
+  const groups = S.user.client
+    ? [['', ['home', 'profile', ...['work', 'campaigns', 'agreements', 'funds', 'reports'].filter(p => !S.user.portal_sections || S.user.portal_sections.includes(({ work: 'task', campaigns: 'campaign', agreements: 'agreement', funds: 'funds', reports: 'report' })[p]))]]]
+    : role === 'hr' ? [
+      ['', ['home', 'approvals']],
+      ['PEOPLE & HR', ['team', 'attendance', 'leave', 'payroll', 'claims', 'policies', 'time']],
+      ['YOU', ['mywork', 'profile']],
+    ] : role === 'head' ? [
+      ['', ['home', 'mywork', 'approvals', 'attention']],
+      ['MY TEAM', ['myteam', 'work', ...(P.manage ? ['monthly'] : []), 'attendance', 'leave', 'time']],
+      ['AGENCY', ['clients', 'campaigns', ...(P.manage || P.finance ? ['agreements', 'reports'] : []), ...(P.finance ? ['funds', 'billing'] : [])]],
+      ['YOU', ['profile']],
+    ] : role === 'member' ? [
+      ['', ['home', 'mywork', 'approvals']],
+      ['WORK', ['work', 'clients', 'time', ...(P.finance ? ['funds', 'billing', 'agreements', 'reports'] : [])]],
+      ['YOU', ['attendance', 'leave', 'profile']],
+    ] : [
+      ['', ['home', 'mywork', ...(P.manage ? ['monthly'] : []), 'attention', 'approvals']],
+      ['YOUR AGENCY', ['clients', 'work', 'campaigns', ...(P.manage || P.finance ? ['agreements'] : []), ...(P.finance ? ['funds'] : []), ...(P.manage || P.finance ? ['billing', 'reports'] : [])]],
+      ['PEOPLE & HR', [...(P.manage || P.team ? ['team'] : []), 'attendance', 'leave', 'payroll', 'time']],
+      ['SYSTEM', ['profile', ...(P.settings ? ['roles', 'audit', 'settings'] : [])]],
+    ];
+  const allowed = () => groups.flatMap(([, items]) => items);
   const nav = allowed();
   const current = nav.includes(page) ? page : 'home';
 
@@ -106,9 +128,12 @@ export default function App() {
     home: Home, mywork: MyWork, monthly: Monthly, attention: Attention, approvals: ApprovalsPage, clients: Clients, work: Work,
     campaigns: Campaigns, agreements: Agreements, funds: Funds, billing: BillingPage, reports: Reports, team: Team, time: TimePage,
     profile: ProfilePage, audit: AuditPage, settings: SettingsPage,
+    attendance: AttendancePage, leave: LeavePage, myteam: MyTeamPage, roles: RolesPage, payroll: LaterPage, claims: LaterPage, policies: LaterPage,
   };
+  if (current === 'home' && !S.user.client) pages.home = { hr: HRHome, head: HeadHome, member: MemberHome }[role] || AdminHome;
   const Page = pages[current];
-  const openTasks = fmt.records('task').filter(r => !['published', 'archived'].includes(r.status)).length;
+  const openTasks = fmt.records('task').filter(r => !['published', 'archived'].includes(r.status) && (role !== 'member' || r.assigned_to === S.user.id)).length;
+  const approvalsWaiting = S.records.filter(r => r.data.approval?.status === 'pending' && r.data.approval.steps[r.data.approval.cursor]?.user_id === S.user.id).length + (S.hr?.leave_waiting || 0);
 
   async function timerAction(action) {
     try { await api('timer', { action }); await refresh(); toast(action === 'stop' ? 'Time saved.' : 'Timer discarded.'); }
@@ -121,11 +146,14 @@ export default function App() {
         <a className="brand" href="#home"><span className="brand-symbol">o<span></span></span>onespace<span className="brand-period">.</span></a>
         <div className="agency-switch"><img className="agency-logo" src={logo} alt="Mindstory" /><div><strong>{S.settings.agency}</strong><small>{S.user.client ? 'Client portal' : 'Agency account'}</small></div><span className="muted">⌄</span></div>
         <nav aria-label="Main navigation">
-          {nav.map((n, i) => (
-            <Fragment key={n}>
-              {i === 1 && <span className="nav-caption">YOUR AGENCY</span>}
-              {n === 'team' && <span className="nav-caption">OPERATIONS</span>}
-              <a href={'#' + n} className={'nav-item ' + (current === n ? 'active' : '')}><span className="nav-icon">{icons[n]}</span>{labels[n]}{n === 'work' && <span className="nav-count">{openTasks}</span>}</a>
+          {groups.map(([cap, items]) => (
+            <Fragment key={cap || 'main'}>
+              {cap && <span className="nav-caption">{cap}</span>}
+              {items.map(n => {
+                const count = n === 'work' ? openTasks : n === 'approvals' ? approvalsWaiting : n === 'leave' ? (S.hr?.leave_waiting || 0) : 0;
+                const later = ['payroll', 'claims', 'policies'].includes(n);
+                return <a key={n} href={'#' + n} className={'nav-item ' + (current === n ? 'active' : '') + (later ? ' later' : '')}><span className="nav-icon">{icons[n]}</span>{n === 'team' && role === 'hr' ? 'Employees' : n === 'home' ? 'Dashboard' : labels[n]}{later ? <span className="nav-later">Later</span> : count ? <span className="nav-count">{count}</span> : null}</a>;
+              })}
             </Fragment>
           ))}
         </nav>
@@ -133,7 +161,7 @@ export default function App() {
           <div className="quiet-note"><span className="green-dot"></span>One place. Clear progress.</div>
           <div className="profile">
             <a href="#profile" aria-label="My profile"><ProfileAvatar /></a>
-            <div><strong>{S.user.name}</strong><small>{S.user.client ? 'Client' : S.permissions.settings ? 'Administrator' : 'Team account'}</small></div>
+            <div><strong>{S.user.name}</strong><small>{S.user.client ? 'Client' : ROLE_LABEL[role] || 'Team account'}{S.user.team ? ' · ' + S.user.team : ''}</small></div>
             <a className="logout" href="/" title="Sign out" onClick={logout}>Logout</a>
           </div>
         </div>
@@ -141,10 +169,10 @@ export default function App() {
       <main>
         <div className="topbar">
           <Btn cls="icon-button mobile-menu" action="menu" aria-label="Toggle navigation" onClick={() => setMenuOpen(o => !o)}>☰</Btn>
-          <div className="breadcrumb">{S.settings.agency} <span>/</span> <strong>{labels[current]}</strong></div>
+          <div className="breadcrumb">{S.settings.agency} <span>/</span> <strong>{current === 'home' ? 'Dashboard' : labels[current]}</strong></div>
           <div className="top-actions">
             {S.timer && <><Btn action="stop-timer" cls="timer-pill" onClick={() => timerAction('stop')}><span className="green-dot"></span> Timer running · Stop</Btn><Btn action="discard-timer" cls="text-button" onClick={() => timerAction('discard')}>Discard</Btn></>}
-            <span className="top-date">{fmt.date(fmt.today())}</span><span className="avatar">{initials(S.user.name)}</span>
+            <span className="top-date">{fmt.date(fmt.today())}</span>{!S.user.client && <span className="role-pill">{ROLE_LABEL[role]}</span>}<span className="avatar">{initials(S.user.name)}</span>
           </div>
         </div>
         <div className="page"><Page key={current} /></div>
@@ -186,4 +214,9 @@ function Modal({ modal, onClosed }) {
       </>}
     </dialog>
   );
+}
+
+// Main Admin dashboard: the full agency overview plus today's people, leave and own punch card.
+function AdminHome() {
+  return <><Home /><AdminPeopleStrip /></>;
 }

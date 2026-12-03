@@ -1,7 +1,8 @@
 // Formatting helpers. Same behaviour as the web dashboard's lib/format.js.
 export const labels = { mywork: 'My work', monthly: 'Monthly delivery', attention: 'Needs attention', approvals: 'Approvals', billing: 'Monthly billing', profile: 'My profile', audit: 'Audit trail', home: 'Overview', clients: 'Clients', work: 'Delivery', campaigns: 'Performance', agreements: 'Agreements', funds: 'Client funds', reports: 'Reports', team: 'People', time: 'Time', settings: 'Settings' };
 export const statusMap = { client: ['active', 'paused', 'archived'], project: ['draft', 'active', 'paused', 'completed', 'archived'], task: ['planned', 'in_progress', 'internal_review', 'internal_approved', 'client_review', 'changes_requested', 'approved', 'published', 'archived'], campaign: ['draft', 'active', 'paused', 'ended', 'archived'], agreement: ['draft'], report: ['draft'], connection: ['configured', 'disabled'], automation: ['active', 'paused'] };
-export const roleNames = { onespace_admin: 'Administrator', onespace_manager: 'Account / project manager', onespace_member: 'Team member', onespace_finance: 'Finance', onespace_client: 'Client' };
+export const roleNames = { onespace_admin: 'Main Admin', onespace_hr: 'HR', onespace_manager: 'Team Head', onespace_member: 'Team Member', onespace_finance: 'Finance only', onespace_client: 'Client' };
+export const ROLE_LABEL = { admin: 'Main Admin', hr: 'HR', head: 'Team Head', member: 'Team Member', client: 'Client' };
 export const CHANNELS = ['Organic', 'Performance', 'Website', 'Video', 'Design', 'Operations'];
 export const SCOPE_STREAMS = ['Organic', 'Performance', 'Video', 'Website', 'Design', 'Operations'];
 

@@ -32,9 +32,18 @@ export function allowedPages(S) {
   if (S.user.client) {
     return ['home', 'profile', ...['work', 'campaigns', 'agreements', 'funds', 'reports'].filter(p => !S.user.portal_sections || S.user.portal_sections.includes(({ work: 'task', campaigns: 'campaign', agreements: 'agreement', funds: 'funds', reports: 'report' })[p]))];
   }
-  return ['home', 'mywork', ...(P.manage ? ['monthly'] : []), 'attention', 'approvals', 'clients', 'work', 'campaigns',
-    ...(P.manage || P.finance ? ['agreements'] : []), ...(P.finance ? ['funds'] : []), ...(P.manage || P.finance ? ['billing'] : []),
-    ...(P.manage || P.finance ? ['reports'] : []), ...(P.manage || P.team ? ['team'] : []), 'time', 'profile', ...(P.settings ? ['audit', 'settings'] : [])];
+  const fin = P.finance ? ['funds', 'billing'] : [];
+  // Role-based pages (the same groups as the web sidebar). The server checks every action too.
+  switch (S.user.role) {
+    case 'hr': return ['home', 'approvals', 'team', 'attendance', 'leave', 'payroll', 'time', 'mywork', 'profile'];
+    case 'head': return ['home', 'mywork', 'approvals', 'attention', 'myteam', 'work', ...(P.manage ? ['monthly'] : []), 'attendance', 'leave', 'time',
+      'clients', 'campaigns', ...(P.manage || P.finance ? ['agreements', 'reports'] : []), ...fin, 'profile'];
+    case 'member': return ['home', 'mywork', 'approvals', 'work', 'clients', 'time', ...(P.finance ? ['agreements', 'reports', ...fin] : []), 'attendance', 'leave', 'profile'];
+    default: return ['home', 'mywork', ...(P.manage ? ['monthly'] : []), 'attention', 'approvals', 'clients', 'work', 'campaigns',
+      ...(P.manage || P.finance ? ['agreements'] : []), ...(P.finance ? ['funds'] : []), ...(P.manage || P.finance ? ['billing'] : []),
+      ...(P.manage || P.finance ? ['reports'] : []), ...(P.manage || P.team ? ['team'] : []), 'attendance', 'leave', 'payroll', 'time', 'profile',
+      ...(P.settings ? ['roles', 'audit', 'settings'] : [])];
+  }
 }
 
 export function canEdit(S, r) {
