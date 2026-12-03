@@ -12,7 +12,10 @@ echo "==> Backing up the database"; /usr/local/bin/onespace-backup
 echo "==> Copying the new release"
 rsync -a --delete --exclude 'backend/.venv/' --exclude 'backend/data/' --exclude 'backend/.env' \
   --exclude 'frontend/node_modules/' --exclude 'mobile/' --exclude '.git/' --exclude '__pycache__/' "$SRC/" "$APP/"
-if [[ ! -f "$APP/frontend/dist/index.html" ]]; then (cd "$APP/frontend" && npm ci --no-audit --no-fund && npm run build); fi
+echo "==> Building the web dashboard"
+# Always rebuild: an old build left in place would keep serving the previous screens.
+rm -rf "$APP/frontend/dist"
+(cd "$APP/frontend" && npm ci --no-audit --no-fund && npm run build)
 echo "==> Updating Python dependencies"
 "$APP/backend/.venv/bin/pip" install -r "$APP/backend/requirements.txt" -q
 install -m 755 "$APP/deploy/onespace-cli" /usr/local/bin/onespace-cli
