@@ -35,13 +35,13 @@ export function allowedPages(S) {
   const fin = P.finance ? ['funds', 'billing'] : [];
   // Role-based pages (the same groups as the web sidebar). The server checks every action too.
   switch (S.user.role) {
-    case 'hr': return ['home', 'approvals', 'team', 'attendance', 'leave', 'payroll', 'time', 'mywork', 'profile'];
+    case 'hr': return ['home', 'approvals', 'team', 'attendance', 'leave', 'payroll', 'payslips', 'documents', 'opinions', 'holidays', 'time', 'mywork', 'profile'];
     case 'head': return ['home', 'mywork', 'approvals', 'attention', 'myteam', 'work', ...(P.manage ? ['monthly'] : []), 'attendance', 'leave', 'time',
-      'clients', 'campaigns', ...(P.manage || P.finance ? ['agreements', 'reports'] : []), ...fin, 'profile'];
-    case 'member': return ['home', 'mywork', 'approvals', 'work', 'clients', 'time', ...(P.finance ? ['agreements', 'reports', ...fin] : []), 'attendance', 'leave', 'profile'];
+      'clients', 'campaigns', ...(P.manage || P.finance ? ['agreements', 'reports'] : []), ...fin, 'payslips', 'documents', 'opinions', 'holidays', 'profile'];
+    case 'member': return ['home', 'mywork', 'approvals', 'work', 'clients', 'time', ...(P.finance ? ['agreements', 'reports', ...fin] : []), 'attendance', 'leave', 'payslips', 'documents', 'opinions', 'holidays', 'profile'];
     default: return ['home', 'mywork', ...(P.manage ? ['monthly'] : []), 'attention', 'approvals', 'clients', 'work', 'campaigns',
       ...(P.manage || P.finance ? ['agreements'] : []), ...(P.finance ? ['funds'] : []), ...(P.manage || P.finance ? ['billing'] : []),
-      ...(P.manage || P.finance ? ['reports'] : []), ...(P.manage || P.team ? ['team'] : []), 'attendance', 'leave', 'payroll', 'time', 'profile',
+      ...(P.manage || P.finance ? ['reports'] : []), ...(P.manage || P.team ? ['team'] : []), 'attendance', 'leave', 'payroll', 'payslips', 'documents', 'opinions', 'holidays', 'time', 'profile',
       ...(P.settings ? ['roles', 'audit', 'settings'] : [])];
   }
 }

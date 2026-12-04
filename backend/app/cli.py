@@ -49,6 +49,11 @@ def seed_demo() -> None:
             db.run("UPDATE users SET team='Design', reports_to=? WHERE id IN (?,?)", (people["Rohan Dev"], people["Anna Mathew"], people["Neel Thomas"]))
             db.run("UPDATE users SET team='Design' WHERE id=?", (people["Rohan Dev"],))
             db.run("UPDATE users SET team='HR' WHERE id=?", (people["Hema Nair"],))
+            # A starter holiday list (edit in HR → Holidays).
+            for day, name, kind in [("2026-12-25", "Christmas", "national"), ("2027-01-01", "New Year's Day", "company"),
+                                    ("2027-01-14", "Makar Sankranti", "optional"), ("2027-01-26", "Republic Day", "national"),
+                                    ("2027-08-15", "Independence Day", "national"), ("2027-08-25", "Onam", "optional")]:
+                db.run("INSERT OR IGNORE INTO holidays (date, name, kind) VALUES (?,?,?)", (day, name, kind))
             today = store.today()
             month = today[:7]
             ins = store.insert

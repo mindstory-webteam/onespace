@@ -18,6 +18,7 @@ import { ProfilePage } from './pages/Profile.jsx';
 import { AuditPage } from './pages/Audit.jsx';
 import { MyWork, Monthly, Attention } from './delivery/Pages.jsx';
 import { AgreementPreview } from './dialogs/AgreementPreview.jsx';
+import { DocumentsPage, HolidaysPage, OpinionsPage, PayrollPage, PayslipsPage } from './pages/Quick.jsx';
 import { AdminPeopleStrip, AttendancePage, HeadHome, HRHome, LaterPage, LeavePage, MemberHome, MyTeamPage, ROLE_LABEL, RolesPage } from './pages/HR.jsx';
 
 const freshUi = () => ({ query: '', clientFilter: '', statusFilter: '', channelFilter: '', workKindFilter: '', invoiceFilter: '', billingData: null, auditData: null });
@@ -92,21 +93,21 @@ export default function App() {
     ? [['', ['home', 'profile', ...['work', 'campaigns', 'agreements', 'funds', 'reports'].filter(p => !S.user.portal_sections || S.user.portal_sections.includes(({ work: 'task', campaigns: 'campaign', agreements: 'agreement', funds: 'funds', reports: 'report' })[p]))]]]
     : role === 'hr' ? [
       ['', ['home', 'approvals']],
-      ['PEOPLE & HR', ['team', 'attendance', 'leave', 'payroll', 'claims', 'policies', 'time']],
-      ['YOU', ['mywork', 'profile']],
+      ['PEOPLE & HR', ['team', 'attendance', 'leave', 'payroll', 'documents', 'opinions', 'holidays', 'claims', 'time']],
+      ['YOU', ['mywork', 'payslips', 'profile']],
     ] : role === 'head' ? [
       ['', ['home', 'mywork', 'approvals', 'attention']],
       ['MY TEAM', ['myteam', 'work', ...(P.manage ? ['monthly'] : []), 'attendance', 'leave', 'time']],
       ['AGENCY', ['clients', 'campaigns', ...(P.manage || P.finance ? ['agreements', 'reports'] : []), ...(P.finance ? ['funds', 'billing'] : [])]],
-      ['YOU', ['profile']],
+      ['YOU', ['payslips', 'documents', 'opinions', 'holidays', 'profile']],
     ] : role === 'member' ? [
       ['', ['home', 'mywork', 'approvals']],
       ['WORK', ['work', 'clients', 'time', ...(P.finance ? ['funds', 'billing', 'agreements', 'reports'] : [])]],
-      ['YOU', ['attendance', 'leave', 'profile']],
+      ['YOU', ['attendance', 'leave', 'payslips', 'documents', 'opinions', 'holidays', 'profile']],
     ] : [
       ['', ['home', 'mywork', ...(P.manage ? ['monthly'] : []), 'attention', 'approvals']],
       ['YOUR AGENCY', ['clients', 'work', 'campaigns', ...(P.manage || P.finance ? ['agreements'] : []), ...(P.finance ? ['funds'] : []), ...(P.manage || P.finance ? ['billing', 'reports'] : [])]],
-      ['PEOPLE & HR', [...(P.manage || P.team ? ['team'] : []), 'attendance', 'leave', 'payroll', 'time']],
+      ['PEOPLE & HR', [...(P.manage || P.team ? ['team'] : []), 'attendance', 'leave', 'payroll', 'documents', 'opinions', 'holidays', 'time']],
       ['SYSTEM', ['profile', ...(P.settings ? ['roles', 'audit', 'settings'] : [])]],
     ];
   const allowed = () => groups.flatMap(([, items]) => items);
@@ -128,7 +129,7 @@ export default function App() {
     home: Home, mywork: MyWork, monthly: Monthly, attention: Attention, approvals: ApprovalsPage, clients: Clients, work: Work,
     campaigns: Campaigns, agreements: Agreements, funds: Funds, billing: BillingPage, reports: Reports, team: Team, time: TimePage,
     profile: ProfilePage, audit: AuditPage, settings: SettingsPage,
-    attendance: AttendancePage, leave: LeavePage, myteam: MyTeamPage, roles: RolesPage, payroll: LaterPage, claims: LaterPage, policies: LaterPage,
+    attendance: AttendancePage, leave: LeavePage, myteam: MyTeamPage, roles: RolesPage, payroll: PayrollPage, payslips: PayslipsPage, documents: DocumentsPage, opinions: OpinionsPage, holidays: HolidaysPage, claims: LaterPage, policies: LaterPage,
   };
   if (current === 'home' && !S.user.client) pages.home = { hr: HRHome, head: HeadHome, member: MemberHome }[role] || AdminHome;
   const Page = pages[current];
@@ -150,8 +151,8 @@ export default function App() {
             <Fragment key={cap || 'main'}>
               {cap && <span className="nav-caption">{cap}</span>}
               {items.map(n => {
-                const count = n === 'work' ? openTasks : n === 'approvals' ? approvalsWaiting : n === 'leave' ? (S.hr?.leave_waiting || 0) : 0;
-                const later = ['payroll', 'claims', 'policies'].includes(n);
+                const count = n === 'work' ? openTasks : n === 'approvals' ? approvalsWaiting : n === 'leave' ? (S.hr?.leave_waiting || 0) : n === 'documents' ? (S.hr?.quick?.documents || 0) : n === 'opinions' ? (S.hr?.quick?.opinions || 0) : 0;
+                const later = ['claims', 'policies'].includes(n);
                 return <a key={n} href={'#' + n} className={'nav-item ' + (current === n ? 'active' : '') + (later ? ' later' : '')}><span className="nav-icon">{icons[n]}</span>{n === 'team' && role === 'hr' ? 'Employees' : n === 'home' ? 'Dashboard' : labels[n]}{later ? <span className="nav-later">Later</span> : count ? <span className="nav-count">{count}</span> : null}</a>;
               })}
             </Fragment>

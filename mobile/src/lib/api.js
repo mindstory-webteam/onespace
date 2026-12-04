@@ -103,3 +103,13 @@ export async function health(base = server) {
   if (!res.ok) throw Error('HTTP ' + res.status);
   return res.json();
 }
+
+// Multipart upload with extra text fields. `asset` comes from expo-document-picker or expo-image-picker.
+export function uploadForm(path, fields, field, asset) {
+  const form = new FormData();
+  Object.entries(fields || {}).forEach(([k, v]) => form.append(k, String(v ?? '')));
+  const name = asset.name || asset.fileName || 'document.' + ((asset.mimeType || 'image/jpeg').split('/')[1] || 'jpg').replace('jpeg', 'jpg');
+  if (Platform.OS === 'web' && asset.file) form.append(field, asset.file, asset.file.name || name);
+  else form.append(field, { uri: asset.uri, name, type: asset.mimeType || 'application/octet-stream' });
+  return send(path, { method: 'POST', headers: { ...authHeaders(), Accept: 'application/json' }, body: form });
+}

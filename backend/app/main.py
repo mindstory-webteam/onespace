@@ -5,12 +5,12 @@ import threading
 import time
 from contextlib import asynccontextmanager
 
-from fastapi import Body, FastAPI, File, Request, UploadFile
+from fastapi import Body, FastAPI, File, Form, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from . import (VERSION, account, api_core, hr, auth, automation, config, db, delivery, policy, security, store,
+from . import (VERSION, account, api_core, hr, hrplus, auth, automation, config, db, delivery, policy, security, store,
                workflow)
 from .util import ApiError
 
@@ -283,6 +283,120 @@ def hr_rules(request: Request, b: dict | None = Body(None)):
 @app.get("/api/hr/overview")
 def hr_overview(request: Request):
     return call(request, hr.overview, guard="agency")
+
+
+# ---- quick actions: holidays, payroll, documents, opinions ----------------------------------
+
+@app.get("/api/hr/holidays")
+def hr_holidays(request: Request, year: int = 0):
+    return call(request, hrplus.holidays, year, guard="agency")
+
+
+@app.post("/api/hr/holidays")
+def hr_holiday_save(request: Request, b: dict | None = Body(None)):
+    return call(request, hrplus.holiday_save, body(b), guard="agency")
+
+
+@app.post("/api/hr/holidays/{hid}/pick")
+def hr_holiday_pick(hid: int, request: Request, b: dict | None = Body(None)):
+    return call(request, hrplus.holiday_pick, hid, body(b), guard="agency")
+
+
+@app.post("/api/hr/salary")
+def hr_salary(request: Request, b: dict | None = Body(None)):
+    return call(request, hrplus.salary_save, body(b), guard="agency")
+
+
+@app.get("/api/hr/payroll")
+def hr_payroll(request: Request, month: str = ""):
+    return call(request, hrplus.payroll, month, guard="agency")
+
+
+@app.post("/api/hr/payroll/generate")
+def hr_payroll_generate(request: Request, b: dict | None = Body(None)):
+    return call(request, hrplus.payroll_generate, body(b), guard="agency")
+
+
+@app.post("/api/hr/payroll/publish")
+def hr_payroll_publish(request: Request, b: dict | None = Body(None)):
+    return call(request, hrplus.payroll_publish, body(b), guard="agency")
+
+
+@app.get("/api/hr/payslips")
+def hr_payslips(request: Request, employee_id: int = 0):
+    return call(request, hrplus.payslips, employee_id, guard="agency")
+
+
+@app.get("/api/hr/payslips/{sid}")
+def hr_payslip(sid: int, request: Request):
+    return call(request, hrplus.payslip, sid, guard="agency")
+
+
+@app.get("/api/hr/payslips/{sid}/print")
+def hr_payslip_print(sid: int, t: str = ""):
+    try:
+        html = hrplus.payslip_html(sid, t)
+    except ApiError as e:
+        return Response(e.message, status_code=e.status, media_type="text/plain")
+    return Response(html, media_type="text/html", headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"})
+
+
+@app.get("/api/hr/documents")
+def hr_documents(request: Request, employee_id: int = 0):
+    return call(request, hrplus.documents, employee_id, guard="agency")
+
+
+@app.post("/api/hr/documents/upload")
+def hr_document_upload(request: Request, file: UploadFile | None = File(None), id: int = Form(0), title: str = Form(""),
+                       category: str = Form("personal"), employee_id: int = Form(0), ack_required: str = Form("")):
+    content = file.file.read(hrplus.MAX_FILE + 1) if file else b""
+    b = {"id": id, "title": title, "category": category, "employee_id": employee_id, "ack_required": ack_required in ("1", "true", "on")}
+    return call(request, hrplus.upload, b, file.filename if file else "", content, guard="agency")
+
+
+@app.post("/api/hr/documents/request")
+def hr_document_request(request: Request, b: dict | None = Body(None)):
+    return call(request, hrplus.request_doc, body(b), guard="agency")
+
+
+@app.post("/api/hr/documents/{did}/review")
+def hr_document_review(did: int, request: Request, b: dict | None = Body(None)):
+    return call(request, hrplus.review_doc, did, body(b), guard="agency")
+
+
+@app.get("/api/hr/documents/{did}/link")
+def hr_document_link(did: int, request: Request):
+    return call(request, hrplus.doc_link, did, guard="agency")
+
+
+@app.get("/api/hr/documents/{did}/file")
+def hr_document_file(did: int, t: str = ""):
+    try:
+        d = hrplus.doc_file(did, t)
+    except ApiError as e:
+        return Response(e.message, status_code=e.status, media_type="text/plain")
+    return Response(d["bytes"], media_type=d["mime"], headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff",
+                                                               "Content-Disposition": f'inline; filename="{d["name"]}"'})
+
+
+@app.get("/api/hr/opinions")
+def hr_opinions(request: Request):
+    return call(request, hrplus.opinions, guard="agency")
+
+
+@app.post("/api/hr/opinions")
+def hr_poll_save(request: Request, b: dict | None = Body(None)):
+    return call(request, hrplus.poll_save, body(b), guard="agency")
+
+
+@app.post("/api/hr/opinions/{pid}/answer")
+def hr_poll_answer(pid: int, request: Request, b: dict | None = Body(None)):
+    return call(request, hrplus.poll_answer, pid, body(b), guard="agency")
+
+
+@app.post("/api/hr/ideas")
+def hr_idea(request: Request, b: dict | None = Body(None)):
+    return call(request, hrplus.idea_save, body(b), guard="agency")
 
 
 # ---- workflow (agency users only) ----------------------------------------------------------

@@ -1,4 +1,4 @@
-# Onespace API reference (0.5.0)
+# Onespace API reference (0.6.1)
 
 The Python backend (`backend/`, FastAPI) serves one REST API used by both the web dashboard (`frontend/`) and the Android / iOS app (`mobile/`). Interactive documentation with request schemas is built in at **`/api/docs`** (OpenAPI JSON at `/api/openapi.json`).
 
@@ -133,3 +133,30 @@ All HR routes need an agency account. Times are stored in UTC (`2026-12-03T04:12
 Every punch, leave request, decision, leave type change and rule change is written to the Audit trail.
 
 New tables (created automatically on start): `attendance_logs`, `attendance_daily`, `leave_types`, `leave_balances`, `leave_requests`. The `users` table gains `team` and `reports_to`, added in place with existing data kept.
+
+## Quick actions (0.6)
+
+All need a signed-in agency user. "HR" means Main Admin or HR. Timestamps are UTC; dates are Asia/Kolkata.
+
+| Method | Path | Who | Notes |
+|---|---|---|---|
+| GET | `/api/hr/holidays?year=` | all | list, `next`, `optional_allowed`, `optional_used`, `can_edit` |
+| POST | `/api/hr/holidays` | HR | `{id?, name, date, kind: national\|company\|optional, delete?}` |
+| POST | `/api/hr/holidays/{id}/pick` | all | `{pick: true\|false}` — max 2 optional a year |
+| POST | `/api/hr/salary` | HR | `{employee_id, basic, hra, special, pf_percent, professional_tax, tds}` |
+| GET | `/api/hr/payroll?month=YYYY-MM` | HR | rows with status `no_salary`, `not_generated`, `draft`, `published` |
+| POST | `/api/hr/payroll/generate` · `/publish` | HR | `{month}` |
+| GET | `/api/hr/payslips?employee_id=` | self / HR | published payslips |
+| GET | `/api/hr/payslips/{id}` | self / HR | includes `print_url` (signed, short-lived) |
+| GET | `/api/hr/payslips/{id}/print?t=` | link | printable HTML payslip |
+| GET | `/api/hr/documents` | all | `documents`, `needs_action`, `to_verify` (HR) |
+| POST | `/api/hr/documents/upload` | all | multipart: `file`, `id?` (requested doc), `title`, `category`, `employee_id` (HR), `ack_required` |
+| POST | `/api/hr/documents/request` | HR | `{employee_id, title, due_date?, note?}` |
+| POST | `/api/hr/documents/{id}/review` | all / HR | `{action: acknowledge\|verify\|return\|delete, note?}` |
+| GET | `/api/hr/documents/{id}/link` | owner / HR | `{url}` signed link to the file |
+| GET | `/api/hr/opinions` | all | `polls`, `ideas`, `can_manage` |
+| POST | `/api/hr/opinions` | HR | create poll/survey `{kind, title, options \| questions, closes_on?, anonymous}` or `{id, close: true}` |
+| POST | `/api/hr/opinions/{id}/answer` | all | `{answers: [...]}` one per question |
+| POST | `/api/hr/ideas` | all | create `{title, body, anonymous}`, vote `{id, vote}`, status (HR) `{id, status}` |
+
+`/api/bootstrap` → `hr.quick` carries badge counts: `documents`, `opinions`, `payslip_new`, `next_holiday`.

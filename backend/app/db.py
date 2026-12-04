@@ -178,6 +178,94 @@ CREATE TABLE IF NOT EXISTS leave_requests (
   created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS leave_requests_emp ON leave_requests(employee_id, status);
+CREATE TABLE IF NOT EXISTS holidays (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  date TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL,
+  kind TEXT NOT NULL DEFAULT 'national'
+);
+CREATE TABLE IF NOT EXISTS holiday_picks (
+  employee_id INTEGER NOT NULL,
+  holiday_id INTEGER NOT NULL,
+  year INTEGER NOT NULL,
+  PRIMARY KEY (employee_id, holiday_id)
+);
+CREATE TABLE IF NOT EXISTS salaries (
+  employee_id INTEGER PRIMARY KEY,
+  basic REAL NOT NULL DEFAULT 0,
+  hra REAL NOT NULL DEFAULT 0,
+  special REAL NOT NULL DEFAULT 0,
+  pf_percent REAL NOT NULL DEFAULT 12,
+  professional_tax REAL NOT NULL DEFAULT 200,
+  tds REAL NOT NULL DEFAULT 0,
+  updated_at TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS payslips (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  employee_id INTEGER NOT NULL,
+  month TEXT NOT NULL,
+  data TEXT NOT NULL,
+  net REAL NOT NULL,
+  status TEXT NOT NULL DEFAULT 'draft',
+  published_at TEXT NOT NULL DEFAULT '',
+  UNIQUE (employee_id, month)
+);
+CREATE TABLE IF NOT EXISTS hr_documents (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  employee_id INTEGER NOT NULL DEFAULT 0,
+  title TEXT NOT NULL,
+  category TEXT NOT NULL DEFAULT 'personal',
+  status TEXT NOT NULL DEFAULT 'uploaded',
+  ack_required INTEGER NOT NULL DEFAULT 0,
+  name TEXT NOT NULL DEFAULT '',
+  mime TEXT NOT NULL DEFAULT '',
+  size INTEGER NOT NULL DEFAULT 0,
+  bytes BLOB DEFAULT NULL,
+  note TEXT NOT NULL DEFAULT '',
+  due_date TEXT NOT NULL DEFAULT '',
+  created_by INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS hr_document_acks (
+  document_id INTEGER NOT NULL,
+  employee_id INTEGER NOT NULL,
+  at TEXT NOT NULL,
+  PRIMARY KEY (document_id, employee_id)
+);
+CREATE TABLE IF NOT EXISTS polls (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  kind TEXT NOT NULL DEFAULT 'poll',
+  title TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  questions TEXT NOT NULL,
+  anonymous INTEGER NOT NULL DEFAULT 1,
+  closes_on TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'open',
+  created_by INTEGER NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS poll_answers (
+  poll_id INTEGER NOT NULL,
+  employee_id INTEGER NOT NULL,
+  answers TEXT NOT NULL,
+  at TEXT NOT NULL,
+  PRIMARY KEY (poll_id, employee_id)
+);
+CREATE TABLE IF NOT EXISTS ideas (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  employee_id INTEGER NOT NULL,
+  title TEXT NOT NULL,
+  body TEXT NOT NULL DEFAULT '',
+  anonymous INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'new',
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS idea_votes (
+  idea_id INTEGER NOT NULL,
+  employee_id INTEGER NOT NULL,
+  PRIMARY KEY (idea_id, employee_id)
+);
 """
 
 # Columns added after the first release. Each is added once, only if missing, so existing

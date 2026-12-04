@@ -8,6 +8,7 @@ import { monthLong, taskCode } from '../lib/format';
 import { reviewLabel, reviewsOf } from '../lib/logic';
 import { Badge, Btn, Card, Dot, Empty, Li, List, Loading, Mono, Page, Progress, Row, Section, Small, Stat, Stats, T } from '../ui/kit';
 import { ProfileButton, TaskRow, TimerPill } from '../ui/parts';
+import { QuickActions } from './quick';
 import { Icon } from '../ui/Icon';
 import { C } from '../ui/theme';
 
@@ -78,6 +79,7 @@ function AgencyHomeBody() {
           <TimerPill inline />
         </Card>
       </View>
+      <QuickActions />
       <View style={{ paddingHorizontal: 20, paddingTop: 12 }}>
         <Pressable onPress={() => go('/attention')} accessibilityRole="link"
           style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 14, backgroundColor: C.paper, borderWidth: 1, borderColor: overdue.length ? C.highlightLine : C.line }, pressed && { opacity: 0.8 }]}>

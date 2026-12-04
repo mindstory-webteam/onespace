@@ -31,6 +31,10 @@ The bottom tabs follow the signed-in role:
 
 Punching in asks once for location permission (`expo-location`). If the person says no, the punch is still saved without a location. Because `expo-location` is a new native module, make a new development or store build (EAS) after updating; Expo Go already includes it.
 
+### Quick actions (0.6)
+
+Every home screen shows a 3 × 2 Quick actions grid (Leave, Attendance, Payslip or Payroll for HR, Documents, Opinions, Holidays) with badges, a next-holiday strip and **View all**. New screens: Payslips + payslip detail (opens the printable PDF), Payroll (HR: set salary, generate, publish), Documents (upload by camera or file with `expo-document-picker`, acknowledge policies; HR verifies or returns), Opinions (vote, surveys, ideas with upvotes; HR creates polls), Holidays (pick optional days; HR adds and edits). `expo-document-picker` is a new native module: run `npm install` and make a new development or store build.
+
 ## 2. Folder layout
 
 ```

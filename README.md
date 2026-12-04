@@ -1,4 +1,4 @@
-# Onespace 0.5.0 — Python API + React web + React Native mobile
+# Onespace 0.6.1 — Python API + React web + React Native mobile
 
 Onespace is an agency workspace for clients, engagements, deliverables, approvals, agreements, client funds, time, monthly billing, reports and a client portal. This project is the **WordPress plugin rebuilt as a Python API with two front ends**:
 
@@ -12,6 +12,17 @@ Onespace is an agency workspace for clients, engagements, deliverables, approval
 The frontend keeps the original design. It uses the plugin's `app.css` unchanged, with the same markup, class names, logo and favicon, so every screen looks as it did before. The mobile app follows the same design system (colours, type, badges, cards) adapted for phones; its approved designs are at https://claude.ai/artifact/1yoWvms6xjgJWvNLwnS4Vi.
 
 ---
+
+## What's new in 0.6: quick actions
+
+Every home screen (web and mobile, all four roles) now has a **Quick actions** grid: Leave, Attendance, Payslip (Payroll for HR), Documents, Opinions and Holidays, plus a "next holiday" strip and a "View all" page.
+
+- **Holidays** — national, company and optional holidays. Each person picks up to 2 optional days a year. Holidays are skipped when leave days are counted.
+- **Payroll and payslips** — HR enters each person's monthly salary (basic, HRA, special allowance, PF %, professional tax, TDS), generates drafts and publishes. Loss-of-pay comes from approved LOP leave. People see only their own published payslips and can open a printable PDF.
+- **Documents** — employees upload ID proofs (PDF/JPG/PNG/WebP, up to 10 MB); HR verifies or returns them, requests documents and publishes company policies that people acknowledge. Files open through short-lived signed links.
+- **Opinions** — HR posts polls and surveys (one answer per person, changeable until closed); anyone can share ideas and upvote them.
+
+The database upgrades itself on start (new tables only; no existing table changes). Mobile needs a new native build for `expo-document-picker`.
 
 ## What's new in 0.5: roles and HR (phase 1)
 
@@ -246,7 +257,7 @@ Build the frontend **before** starting the backend. The backend only serves `fro
 |---|---|
 | http://localhost:5173 | React app (development mode) |
 | http://localhost:8000 | React app + API (single-server mode) |
-| http://localhost:8000/api/health | Backend health check: `{"ok":true,"version":"0.5.0"}` |
+| http://localhost:8000/api/health | Backend health check: `{"ok":true,"version":"0.6.1"}` |
 | http://localhost:8000/api/docs | Interactive API documentation (Swagger UI) |
 
 ---

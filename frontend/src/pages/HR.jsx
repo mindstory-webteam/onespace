@@ -4,6 +4,7 @@ import { api } from '../lib/api.js';
 import { initials, roleNames, taskCode } from '../lib/format.js';
 import { Area, Badge, Btn, Empty, Form, FormError, Header, Input, Select, Stat, useOS } from '../ui.jsx';
 import { openDetails, openNew } from '../actions.jsx';
+import { QuickActions } from './Quick.jsx';
 
 export const ROLE_LABEL = { admin: 'Main Admin', hr: 'HR', head: 'Team Head', member: 'Team Member', client: 'Client' };
 const STATUS_TEXT = { present: 'Present', late: 'Late in', on_leave: 'On leave', not_in: 'Not in' };
@@ -412,6 +413,7 @@ export function HRHome() {
       <Btn action="new-person" onClick={() => openNew(os, 'person')}>+ Add employee</Btn>
       <Btn action="apply-leave" cls="button primary" onClick={() => openApplyLeave(os, reload)}>Apply leave</Btn>
     </Header>
+    <QuickActions />
     <div className="stats">
       <Stat label="Employees" value={staff.length} sub={`${new Set(staff.map(u => u.team).filter(Boolean)).size} teams`} />
       <Stat label="Present today" value={att?.counts.present ?? '—'} sub={`of ${staff.length}`} />
@@ -444,6 +446,7 @@ export function HeadHome() {
     <Header kicker={'TEAM HEAD' + (S.user.team ? ' · ' + S.user.team.toUpperCase() : '')} heading="Your team, in focus." sub="Assign work, follow projects and clear the approvals waiting on you.">
       {S.permissions.manage && <Btn action="new-task" cls="button primary" onClick={() => openNew(os, 'task')}>+ Assign task</Btn>}
     </Header>
+    <QuickActions />
     <div className="stats">
       <Stat label="Team present" value={`${(ov?.attendance.team || []).filter(r => ['present', 'late'].includes(r.status)).length} / ${members.length}`} sub={`${ov?.attendance.counts.on_leave || 0} on leave`} />
       <Stat label="Open tasks" value={open.length} sub="You and your team" />
@@ -483,6 +486,7 @@ export function MemberHome() {
       <Btn action="apply-leave" onClick={() => openApplyLeave(os, reload)}>Apply leave</Btn>
       <a className="button primary" href="#mywork">Open my work</a>
     </Header>
+    <QuickActions />
     <div className="stats">
       <Stat label="My open tasks" value={mine.length} sub={`${mine.filter(r => r.due_date && r.due_date <= new Date(Date.parse(today) + 7 * 864e5).toISOString().slice(0, 10)).length} due this week`} />
       <Stat label="Overdue" value={mine.filter(r => r.due_date && r.due_date < today).length} sub="Past due date" cls={mine.some(r => r.due_date && r.due_date < today) ? 'warning' : ''} />
@@ -514,7 +518,8 @@ export function AdminPeopleStrip() {
   const c = ov.attendance.counts;
   const teams = {};
   S.team.filter(u => u.role !== 'client').forEach(u => { const t = u.team || 'No team'; teams[t] = teams[t] || []; teams[t].push(u.id); });
-  return (
+  return (<>
+    <QuickActions />
     <div className="dashboard-grid">
       <section className="panel">
         <div className="panel-heading"><div><h2>People today</h2><p>{c.present} present · {c.on_leave} on leave · {c.late} late · {c.not_in} not in</p></div><a href="#attendance" className="text-link">Attendance ↗</a></div>
@@ -525,5 +530,5 @@ export function AdminPeopleStrip() {
         <PunchCard me={ov.attendance.me} onChange={reload} compact />
       </div>
     </div>
-  );
+  </>);
 }

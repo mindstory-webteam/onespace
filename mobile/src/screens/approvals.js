@@ -2,7 +2,7 @@
 import { Image, View } from 'react-native';
 import { router } from 'expo-router';
 import { useOS } from '../lib/os';
-import { go, openRecord, openSheet } from '../lib/nav';
+import { go, hrPage, openRecord, openSheet } from '../lib/nav';
 import { ROLE_LABEL, title } from '../lib/format';
 import { LeaveBadge, leaveRange, useApi } from './hr';
 import { risk } from '../lib/logic';
@@ -54,6 +54,7 @@ export function Approvals() {
 
 // Tinted icon circles for the More menu (Option B design).
 const TINT = {
+  folder: ['#fff4d6', '#7a5600'], chat: ['#f1ebfb', '#5b3f99'], sun: ['#e6f3f3', '#1f6363'],
   leaf: ['#eaf1ff', '#2f55a8'], key: ['#1b1d21', '#ffffff'], task: ['#fff0e4', '#9a4a07'], receipt: ['#f1f2f4', '#50555c'],
   grid: ['#eaf1ff', '#2f55a8'], alert: ['#fff0e4', '#9a4a07'], people: ['#e8f5ec', '#22693a'], chart: ['#f1ebfb', '#5b3f99'],
   doc: ['#fff4d6', '#7a5600'], money: ['#e6f3f3', '#1f6363'], clock: ['#eaf1ff', '#2f55a8'], shield: ['#f1f2f4', '#50555c'], gear: ['#f1f2f4', '#50555c'],
@@ -88,11 +89,14 @@ export function More() {
   const hr = [
     a.includes('myteam') && { icon: 'people', label: 'My team', sub: 'Members, workload, who is in', path: '/team' },
     a.includes('team') && role !== 'hr' && { icon: 'people', label: 'Employees', sub: 'People, roles, teams and managers', path: '/people' },
-    a.includes('attendance') && { icon: 'clock', label: 'Attendance', sub: role === 'member' ? 'Punch in and out' : 'Today and history', path: '/attendance' },
-    a.includes('leave') && { icon: 'leaf', label: 'Leave', sub: 'Balance, requests and apply', path: '/leave', count: S.hr?.leave_waiting || '' },
-    a.includes('payroll') && { icon: 'money', label: 'Payroll', sub: 'Coming later', path: '', later: true },
+    a.includes('attendance') && { icon: 'clock', label: 'Attendance', sub: role === 'member' ? 'Punch in and out' : 'Today and history', path: hrPage(S, 'attendance') },
+    a.includes('leave') && { icon: 'leaf', label: 'Leave', sub: 'Balance, requests and apply', path: hrPage(S, 'leave'), count: S.hr?.leave_waiting || '' },
+    a.includes('payroll') && { icon: 'receipt', label: 'Payroll', sub: 'Salaries and monthly payslips', path: '/payroll' },
+    a.includes('payslips') && { icon: 'receipt', label: 'Payslips', sub: 'Your monthly payslips', path: '/payslips' },
+    a.includes('documents') && { icon: 'folder', label: 'Documents', sub: 'Letters, ID proofs and policies', path: '/documents', count: S.hr?.quick?.documents || '' },
+    a.includes('opinions') && { icon: 'chat', label: 'Opinions', sub: 'Polls, surveys and ideas', path: '/opinions', count: S.hr?.quick?.opinions || '' },
+    a.includes('holidays') && { icon: 'sun', label: 'Holidays', sub: 'Holiday list and optional days', path: '/holidays' },
     role === 'hr' && { icon: 'receipt', label: 'Claims', sub: 'Coming later', path: '', later: true },
-    role === 'hr' && { icon: 'doc', label: 'Policies', sub: 'Coming later', path: '', later: true },
   ].filter(Boolean);
   const ops = [
     a.includes('roles') && { icon: 'key', label: 'Roles & permissions', sub: 'Who sees what', path: '/roles' },

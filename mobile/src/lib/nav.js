@@ -17,3 +17,7 @@ export function closeSheet(openId) {
   if (router.canGoBack()) router.back();
   if (openId) setTimeout(() => openRecord(openId), 50);
 }
+
+// Leave and Attendance are bottom tabs only for HR and Team Members. Main Admin and Team Head
+// have those tabs hidden (pushing a hidden tab does nothing), so they open the same screen as a page.
+export const hrPage = (S, name) => (['hr', 'member'].includes(S?.user?.role) ? '/' + name : '/my-' + name);

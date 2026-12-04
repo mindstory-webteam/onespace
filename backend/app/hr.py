@@ -296,12 +296,21 @@ def balance_view(employee_id=0, year=0) -> dict:
     return {"employee_id": employee_id, "name": name_of(employee_id), "year": year, "balances": balances(employee_id, year)}
 
 
-def working_days(start: str, end: str) -> float:
+def holiday_dates(employee_id: int = 0) -> set[str]:
+    """Days off for everyone (national and company holidays) plus this person's optional picks."""
+    days = {r["date"] for r in db.q("SELECT date FROM holidays WHERE kind IN ('national','company')")}
+    if employee_id:
+        days |= {r["date"] for r in db.q("SELECT h.date FROM holidays h JOIN holiday_picks p ON p.holiday_id=h.id WHERE p.employee_id=?", (employee_id,))}
+    return days
+
+
+def working_days(start: str, end: str, employee_id: int = 0) -> float:
     d0, d1 = dt.date.fromisoformat(start), dt.date.fromisoformat(end)
     allowed = {int(x) for x in rules().get("working_days") or []}
+    off = holiday_dates(employee_id)
     n, d = 0, d0
     while d <= d1:
-        if d.weekday() in allowed:
+        if d.weekday() in allowed and d.isoformat() not in off:
             n += 1
         d += dt.timedelta(days=1)
     return float(n)
@@ -327,9 +336,9 @@ def apply(b: dict) -> dict:
         raise err("The end date is before the start date.")
     if start[:4] != end[:4]:
         raise err("Split leave that crosses into a new year into two requests.")
-    days = working_days(start, end)
+    days = working_days(start, end, uid())
     if days <= 0:
-        raise err("Those dates have no working days.")
+        raise err("Those dates have no working days (weekly offs and holidays are skipped).")
     reason = textarea(b.get("reason"))
     me_id = uid()
     clash = db.one("SELECT code FROM leave_requests WHERE employee_id=? AND status IN ('pending','approved') "
@@ -499,4 +508,5 @@ def boot_block() -> dict:
     """Small summary added to /api/bootstrap so menus and badges can be drawn without extra calls."""
     if policy.client():
         return {}
-    return {"role": role_key(me()), "leave_waiting": waiting_count(), "scope_ids": scope_ids()}
+    from . import hrplus
+    return {"role": role_key(me()), "leave_waiting": waiting_count(), "scope_ids": scope_ids(), "quick": hrplus.badges()}

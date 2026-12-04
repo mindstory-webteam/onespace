@@ -4,11 +4,12 @@ import { View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { useOS } from '../lib/os';
 import { api } from '../lib/api';
-import { go, openNew, openRecord, openSheet } from '../lib/nav';
+import { go, hrPage, openNew, openRecord, openSheet } from '../lib/nav';
 import { ROLE_LABEL, taskCode } from '../lib/format';
 import { Avatar, Badge, Bar, Btn, Card, Chips, Empty, Hint, IconBtn, Li, List, Loading, Mono, Page, Progress, Row, Section, Small, Stat, Stats, T, Top } from '../ui/kit';
 import { Hero } from './home';
 import { Icon } from '../ui/Icon';
+import { QuickActions } from './quick';
 import { C } from '../ui/theme';
 
 const STATUS = { present: ['ok', 'Present'], late: ['rv', 'Late in'], on_leave: ['pr', 'On leave'], not_in: ['nt', 'Not in'] };
@@ -22,12 +23,24 @@ const StatusBadge = ({ s }) => <Badge tone={(STATUS[s] || STATUS.not_in)[0]} tex
 export const LeaveBadge = ({ s }) => <Badge tone={LEAVE_TONE[s] || 'nt'} text={cap(s)} />;
 
 // Loads an API path, and reloads whenever the screen gets focus again (after a sheet closes).
+// Shown when a screen's data cannot load (for example the server is older than the app).
+export function LoadError({ error, retry }) {
+  return (
+    <Page header={<Bar title="" />}>
+      <View style={{ padding: 20 }}><Empty text="Could not load this page" sub={/not found|404/i.test(error) ? 'The server has not been updated for this feature yet. Ask your admin to update Onespace.' : error} /></View>
+      <View style={{ paddingHorizontal: 20 }}><Btn full label="Try again" onPress={retry} /></View>
+    </Page>
+  );
+}
+
 export function useApi(path) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
+  const ready = !!useOS().S; // wait for the session (matters when a screen is opened from a link)
   const load = useCallback(async () => {
+    if (!ready) return;
     try { setData(await api(path)); setError(''); } catch (e) { setError(e.message); }
-  }, [path]);
+  }, [path, ready]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
   return [data, load, error];
 }
@@ -94,14 +107,14 @@ function LogRow({ l, first }) {
 
 // ---- Attendance ----------------------------------------------------------------------------
 
-export function Attendance() {
+export function Attendance({ stacked }) {
   const os = useOS();
-  const [d, reload] = useApi('hr/attendance/today');
+  const [d, reload, err] = useApi('hr/attendance/today');
   const [tab, setTab] = useState('me');
-  if (!os.S || !d) return <Loading />;
+  if (!os.S || !d) return err ? <LoadError error={err} retry={reload} /> : <Loading />;
   const showTeam = d.scope !== 'self';
   return (
-    <Page onRefresh={reload} header={<Top eyebrow={d.scope === 'all' ? 'People & HR' : 'You'} title="Attendance" sub="Punch in and out. Times in India time (IST)." />}>
+    <Page onRefresh={reload} header={<Top back={stacked} eyebrow={d.scope === 'all' ? 'People & HR' : 'You'} title="Attendance" sub="Punch in and out. Times in India time (IST)." />}>
       {showTeam && <View style={{ paddingTop: 12 }}><Chips items={[['me', 'Me'], ['team', d.scope === 'all' ? 'Everyone' : 'My team']]} value={tab} onChange={setTab} /></View>}
       {tab === 'me' || !showTeam ? <>
         <View style={{ paddingHorizontal: 20, paddingTop: 14 }}><PunchCard me={d.me} onChange={reload} /></View>
@@ -127,16 +140,16 @@ export function Attendance() {
 
 // ---- Leave ---------------------------------------------------------------------------------
 
-export function Leave() {
+export function Leave({ stacked }) {
   const os = useOS();
   const [tab, setTab] = useState('pending');
-  const [req, reloadReq] = useApi('hr/leave/requests?status=' + tab);
-  const [bal, reloadBal] = useApi('hr/leave/balance');
-  if (!os.S || !req || !bal) return <Loading />;
+  const [req, reloadReq, err1] = useApi('hr/leave/requests?status=' + tab);
+  const [bal, reloadBal, err2] = useApi('hr/leave/balance');
+  if (!os.S || !req || !bal) return err1 || err2 ? <LoadError error={err1 || err2} retry={async () => { await reloadReq(); await reloadBal(); }} /> : <Loading />;
   const reload = async () => { await reloadReq(); await reloadBal(); };
   const c = req.counts;
   return (
-    <Page onRefresh={reload} header={<Bar title="Leave" back={false} right={<Btn small variant="primary" icon="plus" label="Apply" onPress={() => openSheet('leave')} />} />}>
+    <Page onRefresh={reload} header={<Bar title="Leave" back={!!stacked} right={<Btn small variant="primary" icon="plus" label="Apply" onPress={() => openSheet('leave')} />} />}>
       <Section title={`Balance · ${bal.year}`} style={{ paddingTop: 8 }}>
         <Card>{bal.balances.map((b, i) => (
           <Li key={b.code} first={i === 0} chev={false} left={<Badge tone={{ CL: 'pd', SL: 'pr', LOP: 'ch', WH: 'ok' }[b.code] || 'nt'} text={b.code} />} main={b.name}
@@ -238,17 +251,18 @@ export function HRHome() {
   return (
     <Page onRefresh={reload} topColor={C.peach} header={<Hero eyebrow={fmtDay(a.date)} title="People operations." sub={`Attendance, leave and records for ${staff.length} people.`} />}>
       <View style={{ marginTop: -44, paddingHorizontal: 20 }}><PunchCard me={a.me} onChange={reload} /></View>
+      <QuickActions title={os.S.permissions.hr ? 'HR actions' : 'Quick actions'} />
       <Tiles>{[
         <Stat key="p" icon="people" tone="ok" label="Present today" value={a.counts.present} sub={`of ${staff.length}`} />,
         <Stat key="l" icon="leaf" tone="info" label="On leave" value={a.counts.on_leave} sub="Approved leave" />,
         <Stat key="r" icon="doc" tone="warn" label="Pending leave" value={ov.pending_count} sub={`${ov.waiting.length} waiting for you`} />,
         <Stat key="t" icon="clock" tone="nt" label="Late in" value={a.counts.late} sub={`After ${a.rules.day_start}`} />,
       ]}</Tiles>
-      <Section title="Leave waiting for you" action="Leave" onAction={() => go('/leave')}><LeaveWaiting items={ov.waiting} /></Section>
+      <Section title="Leave waiting for you" action="Leave" onAction={() => go(hrPage(os.S, 'leave'))}><LeaveWaiting items={ov.waiting} /></Section>
       {noManager.length > 0 && <Section title="Needs a look">
         <Card>{noManager.map((u, i) => <Li key={u.id} first={i === 0} onPress={() => openSheet('person', { id: u.id })} left={<Avatar name={u.name} size={36} />} main={u.name} sub="No reporting manager · leave goes to HR" />)}</Card>
       </Section>}
-      <Section title="Today" action="Attendance" onAction={() => go('/attendance')}>
+      <Section title="Today" action="Attendance" onAction={() => go(hrPage(os.S, 'attendance'))}>
         <List items={a.team.filter(r => r.status !== 'present').slice(0, 6)} render={(r, f) => <PersonRow key={r.employee_id} r={r} first={f} />} empty={<Empty text="Everyone is in" sub="Late, on leave and missing punches show here." />} />
       </Section>
     </Page>
@@ -269,6 +283,7 @@ export function HeadHome() {
   return (
     <Page onRefresh={reload} topColor={C.peach} header={<Hero eyebrow={`Team Head${S.user.team ? ' · ' + S.user.team : ''}`} title="Your team, in focus." sub="Assign work, follow projects and clear approvals." />}>
       <View style={{ marginTop: -44, paddingHorizontal: 20 }}><PunchCard me={ov.attendance.me} onChange={reload} /></View>
+      <QuickActions title={os.S.permissions.hr ? 'HR actions' : 'Quick actions'} />
       <Tiles>{[
         <Stat key="p" icon="people" tone="ok" label="Team present" value={`${ov.attendance.team.filter(r => ['present', 'late'].includes(r.status)).length} / ${members.length}`} sub={`${ov.attendance.counts.on_leave} on leave`} />,
         <Stat key="o" icon="task" tone="warn" label="Open tasks" value={open.length} sub="You and your team" />,
@@ -298,6 +313,7 @@ export function MemberHome() {
   return (
     <Page onRefresh={reload} topColor={C.peach} header={<Hero eyebrow={fmtDay(ov.attendance.date)} title={`Hello, ${S.user.name.split(' ')[0]}.`} sub="Your tasks and your day. Nothing else to dig through." />}>
       <View style={{ marginTop: -44, paddingHorizontal: 20 }}><PunchCard me={ov.attendance.me} onChange={reload} /></View>
+      <QuickActions title={os.S.permissions.hr ? 'HR actions' : 'Quick actions'} />
       <Tiles>{[
         <Stat key="t" icon="task" tone="warn" label="My open tasks" value={mine.length} sub={`${mine.filter(r => r.due_date && r.due_date < today).length} overdue`} />,
         <Stat key="l" icon="leaf" tone="ok" label="Leave balance" value={cl ? cl.balance : '—'} sub="Casual leave left" />,
@@ -309,7 +325,7 @@ export function MemberHome() {
       {projects.length > 0 && <Section title="My projects">
         <Card>{projects.map((p, i) => { const ts = os.records('task').filter(t => t.project_id === p.id && t.status !== 'archived'); const done = ts.filter(t => t.status === 'published').length; return <Li key={p.id} first={i === 0} chev={false} left={<Mono name={os.clientName(p.client_id)} />} main={p.title} sub={`${os.clientName(p.client_id)} · ${done} / ${ts.length} delivered`} right={<View style={{ width: 80 }}><Progress value={ts.length ? done / ts.length * 100 : 0} /></View>} />; })}</Card>
       </Section>}
-      {ov.my_requests.length > 0 && <Section title="My leave" action="Leave" onAction={() => go('/leave')}>
+      {ov.my_requests.length > 0 && <Section title="My leave" action="Leave" onAction={() => go(hrPage(os.S, 'leave'))}>
         <Card>{ov.my_requests.slice(0, 3).map((r, i) => <Li key={r.id} first={i === 0} chev={false} main={`${r.type} · ${leaveRange(r)}`} sub={`${r.code} · ${r.status === 'pending' ? 'waiting for ' + r.approver_name : r.status}`} right={<LeaveBadge s={r.status} />} />)}</Card>
       </Section>}
     </Page>

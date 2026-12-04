@@ -229,9 +229,9 @@ export const Loading = ({ text = 'Opening Onespace…' }) => (
 );
 
 // Page header used by tab screens: eyebrow, title, subtitle and right-hand actions.
-export function Top({ eyebrow, title, sub, right }) {
-  return (
-    <View style={[st.row, { paddingHorizontal: 20, paddingTop: 22, paddingBottom: 6, alignItems: 'flex-start', gap: 12 }]}>
+export function Top({ eyebrow, title, sub, right, back }) {
+  const head = (
+    <View style={[st.row, { paddingHorizontal: 20, paddingTop: back ? 4 : 22, paddingBottom: 6, alignItems: 'flex-start', gap: 12 }]}>
       <View style={{ flex: 1, minWidth: 0 }}>
         {!!eyebrow && <Eyebrow>{eyebrow}</Eyebrow>}
         <H1>{title}</H1>
@@ -240,6 +240,8 @@ export function Top({ eyebrow, title, sub, right }) {
       {right && <View style={[st.row, { gap: 8 }]}>{right}</View>}
     </View>
   );
+  if (!back) return head;
+  return <View><View style={{ paddingHorizontal: 16, paddingTop: 10 }}><IconBtn name="back" label="Back" size={20} color={C.ink} onPress={() => goBack()} /></View>{head}</View>;
 }
 
 export const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));

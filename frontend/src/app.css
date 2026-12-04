@@ -30,3 +30,29 @@
 .date-input{border:1px solid #e0ddd8;border-radius:8px;padding:9px 12px;font:inherit;background:#fff}
 td small{display:block}
 @media(max-width:700px){.role-pill{display:none}.punch-clock{font-size:30px}}
+
+/* 0.6 quick actions */
+.quick-actions{margin:0 0 24px}
+.quick-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
+.quick-tile{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:108px;background:#fff;border:1px solid #e8e5e1;border-radius:14px;text-decoration:none;color:#292929}
+.quick-tile:hover{border-color:#f3d3b5;background:#fffaf5}
+.quick-tile strong{font-size:13px;font-weight:600}
+.quick-icon{display:grid;place-items:center;width:46px;height:46px;border-radius:14px;font-size:20px}
+.q-leave{background:#eaf1ff;color:#2f55a8}.q-attendance{background:#e8f5ec;color:#22693a}.q-payslips,.q-payroll{background:#fff0e4;color:#9a4a07}
+.q-documents{background:#fff4d6;color:#7a5600}.q-opinions{background:#f1ebfb;color:#5b3f99}.q-holidays{background:#e6f3f3;color:#1f6363}
+.quick-count{position:absolute;top:8px;right:8px;min-width:20px;height:20px;border-radius:10px;background:#c35408;color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center;padding:0 6px}
+@media(max-width:900px){.quick-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.payslip-net{padding:0 22px 12px}.payslip-net small{display:block;color:#6b6b6b;font-size:12px}.payslip-net strong{font-size:32px;font-weight:600;letter-spacing:-1px}
+.selected-row td{background:#fff8f1}
+.row-actions{display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
+.poll-q{margin:0 0 14px}.poll-q p{margin:0 0 8px}
+.poll-option{position:relative;display:flex;width:100%;align-items:center;gap:10px;margin:8px 0 0;padding:11px 14px;border:1.5px solid #e0ddd8;border-radius:9px;background:#fff;font:inherit;text-align:left;cursor:pointer;overflow:hidden}
+.poll-option i{position:absolute;inset:0 auto 0 0;background:#f8f7f5}.poll-option.on{border-color:#c35408;font-weight:600}.poll-option.on i{background:#fff0e2}
+.poll-option span,.poll-option b{position:relative}.poll-option span{flex:1}
+.scale{display:flex;gap:8px;align-items:center}.scale button{width:44px;height:44px;border-radius:10px;border:1.5px solid #e0ddd8;background:#fff;font:600 15px inherit;cursor:pointer}.scale button.on{border-color:#c35408;background:#fff0e2}
+.poll-q textarea{width:100%;border:1px solid #dedad4;border-radius:9px;padding:10px;font:inherit}
+.group-box{border:1px solid #efece8;border-radius:10px;padding:12px;margin:8px 0}
+.holiday-next{display:flex;gap:18px;align-items:center;background:#e6f3f3;border-radius:14px;padding:22px;margin:0 0 22px}
+.holiday-next>span:last-child small{display:block;color:#1f6363;font-weight:600;font-size:12px}.holiday-next>span:last-child strong{display:block;font-size:22px;letter-spacing:-.5px}.holiday-next>span:last-child span{font-size:13px;color:#6b6b6b}
+.holiday-date{width:72px;height:72px;border-radius:16px;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center}.holiday-date small{font-size:11px;font-weight:700;color:#1f6363}.holiday-date strong{font-size:28px;font-weight:600;line-height:1}
+tr.muted td{color:#a3a3a3}

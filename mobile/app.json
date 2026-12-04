@@ -2,7 +2,7 @@
   "expo": {
     "name": "Onespace",
     "slug": "onespace",
-    "version": "0.5.0",
+    "version": "0.6.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -42,7 +42,8 @@
         {
           "locationWhenInUsePermission": "Onespace records your approximate location when you punch in or out. You can say no and still punch."
         }
-      ]
+      ],
+      "expo-document-picker"
     ],
     "scheme": "onespace",
     "backgroundColor": "#f8f7f5",
