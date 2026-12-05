@@ -1,5 +1,5 @@
-import { Attendance } from '../screens/hr';
+import { AttendanceHome } from '../screens/attendance';
 
 export default function Screen() {
-  return <Attendance stacked />;
+  return <AttendanceHome stacked />;
 }

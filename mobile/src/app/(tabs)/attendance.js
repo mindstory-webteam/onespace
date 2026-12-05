@@ -1,3 +1,5 @@
-import { Attendance } from '../../screens/hr';
+import { AttendanceHome } from '../../screens/attendance';
 
-export default Attendance;
+export default function Screen() {
+  return <AttendanceHome />;
+}

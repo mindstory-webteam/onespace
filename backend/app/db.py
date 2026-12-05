@@ -178,6 +178,50 @@ CREATE TABLE IF NOT EXISTS leave_requests (
   created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS leave_requests_emp ON leave_requests(employee_id, status);
+CREATE TABLE IF NOT EXISTS shifts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  code TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL DEFAULT '',
+  start_time TEXT NOT NULL,
+  end_time TEXT NOT NULL,
+  active INTEGER NOT NULL DEFAULT 1
+);
+CREATE TABLE IF NOT EXISTS employee_shifts (
+  employee_id INTEGER PRIMARY KEY,
+  shift_id INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS att_requests (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  code TEXT NOT NULL UNIQUE,
+  kind TEXT NOT NULL,
+  employee_id INTEGER NOT NULL,
+  date TEXT NOT NULL,
+  sub_type TEXT NOT NULL DEFAULT '',
+  from_time TEXT NOT NULL DEFAULT '',
+  to_time TEXT NOT NULL DEFAULT '',
+  minutes INTEGER NOT NULL DEFAULT 0,
+  punches TEXT NOT NULL DEFAULT '[]',
+  reason TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'pending',
+  step INTEGER NOT NULL DEFAULT 1,
+  approver_id INTEGER NOT NULL DEFAULT 0,
+  note TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  decided_by INTEGER NOT NULL DEFAULT 0,
+  decided_at TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS att_requests_emp ON att_requests(employee_id, date, status);
+CREATE TABLE IF NOT EXISTS att_approvals (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  request_id INTEGER NOT NULL,
+  step INTEGER NOT NULL,
+  approver_id INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'waiting',
+  remark TEXT NOT NULL DEFAULT '',
+  decided_by INTEGER NOT NULL DEFAULT 0,
+  decided_at TEXT NOT NULL DEFAULT '',
+  UNIQUE(request_id, step)
+);
 CREATE TABLE IF NOT EXISTS leave_approvals (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   request_id INTEGER NOT NULL,

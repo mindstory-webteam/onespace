@@ -45,7 +45,7 @@ export function useApi(path) {
   return [data, load, error];
 }
 
-async function location() {
+export async function location() {
   try {
     const L = await import('expo-location');
     const { status } = await L.requestForegroundPermissionsAsync();
@@ -93,13 +93,13 @@ export function PunchCard({ me, onChange, style }) {
   );
 }
 
-const PersonRow = ({ r, first }) => (
+export const PersonRow = ({ r, first }) => (
   <Li key={r.employee_id} first={first} chev={false} left={<Avatar name={r.name} size={36} />} main={r.name}
     sub={r.status === 'on_leave' ? `On leave${r.leave ? ' · ' + r.leave.code : ''}` : r.first_in_local ? `In ${r.first_in_local} · ${hm(r.total_minutes)}${r.team ? ' · ' + r.team : ''}` : 'No punch yet'}
     right={<StatusBadge s={r.status} />} />
 );
 
-function LogRow({ l, first }) {
+export function LogRow({ l, first }) {
   const inn = l.type === 'in';
   return <Li first={first} chev={false} left={<View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: inn ? C.calmBg : C.peach, alignItems: 'center', justifyContent: 'center' }}><Icon name={inn ? 'login' : 'logout'} size={17} color={inn ? C.calmText : C.monoText} /></View>}
     main={`Punch ${l.type} · ${l.local}`} sub={`${l.source === 'mobile' ? 'Mobile app' : 'Web'} · ${l.has_location ? 'location saved' : 'location not shared'}`} />;

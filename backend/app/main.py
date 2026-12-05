@@ -10,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from . import (VERSION, account, api_core, hr, hrplus, auth, automation, config, db, delivery, policy, security, store,
+from . import (VERSION, account, api_core, attplus, hr, hrplus, auth, automation, config, db, delivery, policy, security, store,
                workflow)
 from .util import ApiError
 
@@ -238,6 +238,67 @@ def hr_punch(request: Request, b: dict | None = Body(None)):
 @app.get("/api/hr/attendance/today")
 def hr_today(request: Request):
     return call(request, hr.today_view, guard="agency")
+
+
+@app.get("/api/hr/attendance/report")
+def hr_att_report(request: Request, employee_id: int = 0):
+    q = request.query_params
+    return call(request, attplus.report, q.get("from", ""), q.get("to", ""), employee_id, guard="agency")
+
+
+@app.get("/api/hr/attendance/day")
+def hr_att_day(request: Request, date: str = "", employee_id: int = 0):
+    return call(request, attplus.day_detail, date, employee_id, guard="agency")
+
+
+@app.get("/api/hr/attendance/summary")
+def hr_att_summary(request: Request):
+    return call(request, attplus.summary, guard="agency")
+
+
+@app.get("/api/hr/attendance/requests")
+def hr_att_requests(request: Request, kind: str = "", status: str = "", scope: str = "mine", page: int = 1, per_page: int = 20):
+    return call(request, attplus.requests, kind, status, scope, page, per_page, guard="agency")
+
+
+@app.post("/api/hr/attendance/requests")
+def hr_att_request_create(request: Request, b: dict | None = Body(None)):
+    return call(request, attplus.create, body(b), guard="agency")
+
+
+@app.get("/api/hr/attendance/requests/{rid}")
+def hr_att_request_detail(rid: int, request: Request):
+    return call(request, attplus.request_detail, rid, guard="agency")
+
+
+@app.post("/api/hr/attendance/requests/{rid}/decision")
+def hr_att_request_decide(rid: int, request: Request, b: dict | None = Body(None)):
+    return call(request, attplus.decide, rid, body(b), guard="agency")
+
+
+@app.get("/api/hr/attendance/approvals")
+def hr_att_approvals(request: Request):
+    return call(request, attplus.approvals_view, guard="agency")
+
+
+@app.post("/api/hr/attendance/rules")
+def hr_att_rules(request: Request, b: dict | None = Body(None)):
+    return call(request, attplus.rules_save, body(b), guard="agency")
+
+
+@app.get("/api/hr/shifts")
+def hr_shifts(request: Request):
+    return call(request, attplus.shifts_view, guard="agency")
+
+
+@app.post("/api/hr/shifts")
+def hr_shift_save(request: Request, b: dict | None = Body(None)):
+    return call(request, attplus.shift_save, body(b), guard="agency")
+
+
+@app.post("/api/hr/shifts/assign")
+def hr_shift_assign(request: Request, b: dict | None = Body(None)):
+    return call(request, attplus.shift_assign, body(b), guard="agency")
 
 
 @app.get("/api/hr/attendance")

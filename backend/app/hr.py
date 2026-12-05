@@ -27,7 +27,10 @@ DEFAULT_TYPES = [
     ("CO", "Comp-off", 0, 0, 0, 1),
 ]
 DEFAULT_RULES = {"day_start": "09:30", "late_grace": 15, "working_days": [0, 1, 2, 3, 4, 5],  # Mon–Sat
-                 "leave_chain": "head_hr", "balance_exempt": ["LOP", "WH"], "co_expiry_days": 60, "skip_holidays": True}
+                 "leave_chain": "head_hr", "balance_exempt": ["LOP", "WH"], "co_expiry_days": 60, "skip_holidays": True,
+                 # 0.8 attendance requests
+                 "day_end": "18:30", "required_minutes": 480, "late_early_limit": 3, "regularize_limit": 3, "regularize_days": 30,
+                 "break_limit_minutes": 240, "ot_min_minutes": 30}
 
 
 # ---- roles and scope --------------------------------------------------------------------
@@ -207,6 +210,10 @@ def person_day(u: dict, day: str, now: dt.datetime | None = None) -> dict:
         status = "not_in"
     else:
         status = daily["status"] if daily else "present"
+        if status == "late":
+            from . import attplus  # an approved late-in request means not late
+            if attplus.excused_late(u["id"], day):
+                status = "present"
     return {
         "employee_id": u["id"], "name": u["name"], "team": u.get("team") or "", "date": day, "status": status,
         "leave": leave, "first_in": daily["first_in"] if daily else None, "last_out": daily["last_out"] if daily else None,
@@ -773,5 +780,6 @@ def boot_block() -> dict:
     """Small summary added to /api/bootstrap so menus and badges can be drawn without extra calls."""
     if policy.client():
         return {}
-    from . import hrplus
-    return {"role": role_key(me()), "leave_waiting": waiting_count(), "scope_ids": scope_ids(), "quick": hrplus.badges()}
+    from . import attplus, hrplus
+    return {"role": role_key(me()), "leave_waiting": waiting_count(), "att_waiting": attplus.waiting_count(),
+            "scope_ids": scope_ids(), "quick": hrplus.badges()}

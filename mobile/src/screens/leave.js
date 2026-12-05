@@ -22,26 +22,26 @@ const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const asDate = s => new Date(s + 'T12:00:00');
 export const dmy = s => { const d = asDate(s); return `${String(d.getDate()).padStart(2, '0')} ${MON[d.getMonth()]} ${d.getFullYear()}`; };
-const dayBits = s => { const d = asDate(s); return [String(d.getDate()).padStart(2, '0'), `${MON[d.getMonth()]} ${d.getFullYear()}`, DAYS[d.getDay()]]; };
-const stamp = iso => { if (!iso) return ''; const d = new Date(iso); return `${d.getDate()} ${MON[d.getMonth()]} ${d.getFullYear()}, ${d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}`; };
-const num = n => (Number(n) % 1 ? Number(n).toFixed(1) : String(Number(n)));
+export const dayBits = s => { const d = asDate(s); return [String(d.getDate()).padStart(2, '0'), `${MON[d.getMonth()]} ${d.getFullYear()}`, DAYS[d.getDay()]]; };
+export const stamp = iso => { if (!iso) return ''; const d = new Date(iso); return `${d.getDate()} ${MON[d.getMonth()]} ${d.getFullYear()}, ${d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}`; };
+export const num = n => (Number(n) % 1 ? Number(n).toFixed(1) : String(Number(n)));
 export const TAG = { CL: ['#fff0e4', '#9a4a07'], SL: ['#eaf1ff', '#2f55a8'], LOP: ['#ffece8', '#a23c25'], WH: ['#e8f5ec', '#22693a'], WO: ['#f1f2f4', '#50555c'], CO: ['#f1ebfb', '#5b3f99'] };
-const STATUS = { pending: ['pd', 'Pending'], approved: ['ok', 'Approved'], rejected: ['ch', 'Rejected'], cancelled: ['nt', 'Cancelled'] };
-const GREEN = '#22693a', RED = '#a23c25', BRIGHT_RED = '#c0392b';
-const isOffline = e => /network|failed to fetch|offline|timed? ?out/i.test(String(e || ''));
+export const STATUS = { pending: ['pd', 'Pending'], approved: ['ok', 'Approved'], rejected: ['ch', 'Rejected'], cancelled: ['nt', 'Cancelled'] };
+export const GREEN = '#22693a', RED = '#a23c25', BRIGHT_RED = '#c0392b';
+export const isOffline = e => /network|failed to fetch|offline|timed? ?out/i.test(String(e || ''));
 
 export function TypeTag({ code, days }) {
   const [bg, fg] = TAG[code] || TAG.WO;
   return <View style={{ backgroundColor: bg, borderRadius: 7, paddingHorizontal: 8, paddingVertical: 3 }}><T w={700} size={11.5} lh={15} color={fg}>{code}{days !== undefined ? ':' + num(days) : ''}</T></View>;
 }
-const Code = ({ text }) => <View style={{ backgroundColor: C.lineSoft, borderRadius: 7, paddingHorizontal: 8, paddingVertical: 3 }}><T w={700} size={11.5} lh={15} color={C.body} style={{ fontVariant: ['tabular-nums'] }}>{text}</T></View>;
+export const Code = ({ text }) => <View style={{ backgroundColor: C.lineSoft, borderRadius: 7, paddingHorizontal: 8, paddingVertical: 3 }}><T w={700} size={11.5} lh={15} color={C.body} style={{ fontVariant: ['tabular-nums'] }}>{text}</T></View>;
 const Req = () => <T w={700} size={13} color={BRIGHT_RED}> *</T>;
-const Label = ({ text, req }) => <T w={600} size={13} color={C.body}>{text}{req ? <Req /> : null}</T>;
-const ErrLine = ({ text }) => (text ? <Row style={{ gap: 6, marginTop: 6 }}><Icon name="alert" size={15} color={RED} /><T size={12.5} color={RED} w={500} style={{ flex: 1 }}>{text}</T></Row> : null);
-const Box = ({ on, off }) => <View style={{ width: 22, height: 22, borderRadius: 7, borderWidth: 1.5, borderColor: on ? C.primary : off ? '#e1e3e7' : '#c8ccd2', backgroundColor: on ? C.primary : off ? C.lineSoft : C.paper, alignItems: 'center', justifyContent: 'center' }}>{on && <Icon name="check" size={14} color="#fff" width={2.6} />}</View>;
-const Sec = ({ children, first }) => <View style={{ padding: 16, borderTopWidth: first ? 0 : 1, borderTopColor: C.lineSoft }}>{children}</View>;
+export const Label = ({ text, req }) => <T w={600} size={13} color={C.body}>{text}{req ? <Req /> : null}</T>;
+export const ErrLine = ({ text }) => (text ? <Row style={{ gap: 6, marginTop: 6 }}><Icon name="alert" size={15} color={RED} /><T size={12.5} color={RED} w={500} style={{ flex: 1 }}>{text}</T></Row> : null);
+export const Box = ({ on, off }) => <View style={{ width: 22, height: 22, borderRadius: 7, borderWidth: 1.5, borderColor: on ? C.primary : off ? '#e1e3e7' : '#c8ccd2', backgroundColor: on ? C.primary : off ? C.lineSoft : C.paper, alignItems: 'center', justifyContent: 'center' }}>{on && <Icon name="check" size={14} color="#fff" width={2.6} />}</View>;
+export const Sec = ({ children, first }) => <View style={{ padding: 16, borderTopWidth: first ? 0 : 1, borderTopColor: C.lineSoft }}>{children}</View>;
 
-function Opt({ label, on, off, onPress }) {
+export function Opt({ label, on, off, onPress }) {
   return (
     <Pressable onPress={off ? undefined : onPress} accessibilityRole="checkbox" accessibilityState={{ checked: on, disabled: off }} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 }}>
       <Box on={on} off={off} /><T w={600} size={15} color={off ? '#a3a8b0' : C.ink}>{label}</T>
@@ -58,7 +58,7 @@ function DaysCount({ n }) {
   );
 }
 
-function BigDate({ value, label, req, onPress, error }) {
+export function BigDate({ value, label, req, onPress, error }) {
   const bits = value ? dayBits(value) : null;
   return (
     <View style={{ flex: 1 }}>
@@ -73,7 +73,7 @@ function BigDate({ value, label, req, onPress, error }) {
 }
 
 // Month calendar in a modal (no native date picker module needed).
-function CalendarModal(props) {
+export function CalendarModal(props) {
   return (
     <Modal visible={props.visible} transparent animationType="fade" onRequestClose={props.onClose}>
       {props.visible && <CalendarBody {...props} />}
@@ -114,7 +114,7 @@ function CalendarBody({ value, min, onPick, onClose, title }) {
   );
 }
 
-function BottomSheet({ visible, onClose, title, children }) {
+export function BottomSheet({ visible, onClose, title, children }) {
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <Pressable onPress={onClose} style={{ flex: 1, backgroundColor: 'rgba(27,29,33,.38)', justifyContent: 'flex-end' }}>
@@ -128,7 +128,7 @@ function BottomSheet({ visible, onClose, title, children }) {
   );
 }
 
-function MenuItem({ icon, label, onPress, danger }) {
+export function MenuItem({ icon, label, onPress, danger }) {
   return (
     <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, borderTopWidth: 1, borderTopColor: C.lineSoft }, pressed && { opacity: 0.7 }]}>
       <Icon name={icon} size={20} color={danger ? RED : C.ink} /><T w={600} size={15} color={danger ? RED : C.ink}>{label}</T>
@@ -161,12 +161,12 @@ function usePaged(query) {
   return { rows, meta, error, reload: () => load(1), next, more };
 }
 
-function Skeleton() {
+export function Skeleton() {
   const bar = (w, h, mt = 0) => <View style={{ width: w, height: h, borderRadius: 6, backgroundColor: C.line, marginTop: mt }} />;
   return <Card>{[0, 1, 2].map(i => <View key={i} style={{ padding: 16, borderTopWidth: i ? 1 : 0, borderTopColor: C.lineSoft }}><Row style={{ gap: 8 }}>{bar(92, 20)}{bar(40, 20)}</Row>{bar('70%', 14, 10)}{bar('45%', 11, 8)}</View>)}</Card>;
 }
 
-function ErrorCard({ error, retry }) {
+export function ErrorCard({ error, retry }) {
   const off = isOffline(error);
   return (
     <Card style={{ padding: 16, flexDirection: 'row', gap: 12, alignItems: 'center' }}>
@@ -201,7 +201,7 @@ function RequestRow({ r, first, onMenu, showStatus, extra }) {
   );
 }
 
-function StatusChips({ items, value, onChange }) {
+export function StatusChips({ items, value, onChange }) {
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 20 }}>
       {items.map(([v, l, n]) => {
@@ -544,7 +544,7 @@ export function ApplyCompoff() {
 
 // ---- Leave detail ----------------------------------------------------------------------------
 
-function Avatar({ initials, status }) {
+export function Avatar({ initials, status }) {
   const badge = { approved: ['#2e8b57', 'check'], pending: ['#e08a2e', 'clock'], rejected: [BRIGHT_RED, 'x'] }[status];
   return (
     <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: C.avatar, alignItems: 'center', justifyContent: 'center' }}>

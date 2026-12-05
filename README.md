@@ -1,4 +1,4 @@
-# Onespace 0.7.0 — Python API + React web + React Native mobile
+# Onespace 0.8.0 — Python API + React web + React Native mobile
 
 Onespace is an agency workspace for clients, engagements, deliverables, approvals, agreements, client funds, time, monthly billing, reports and a client portal. This project is the **WordPress plugin rebuilt as a Python API with two front ends**:
 
@@ -12,6 +12,30 @@ Onespace is an agency workspace for clients, engagements, deliverables, approval
 The frontend keeps the original design. It uses the plugin's `app.css` unchanged, with the same markup, class names, logo and favicon, so every screen looks as it did before. The mobile app follows the same design system (colours, type, badges, cards) adapted for phones; its approved designs are at https://claude.ai/artifact/1yoWvms6xjgJWvNLwnS4Vi.
 
 ---
+
+## What's new in 0.8: attendance redesign and requests
+
+The Attendance page follows the "18 · App · Attendance (new)" designs, **Option B · Month calendar** with **tap a day**.
+
+- **Mobile Attendance**:
+  - A punch strip (punch in or out, with location if allowed) and a month calendar coloured by day: present, late or short, leave, absent, holiday, week off.
+  - Month totals (present, late, absent, overtime) and an alert for the last short or absent day, with Regularize.
+  - Request tiles with pending badges: Late in / early out, Regularize, Report, Overtime, Break, and Team report (Team Head, HR and Main Admin).
+  - Today's logs.
+  - **Tapping a day** opens a sheet with in, out, worked, late or short, every punch, the requests for that day, and Late in / early out and Regularize buttons.
+- **Requests** (Team Head approves, then HR; monthly limits are set by HR):
+  - **Late in / early out (LE-)**: arrive later and/or leave earlier on a date. Approved ones are not marked late or short. 3 a month.
+  - **Regularization (MIS-)**: correct the punches of a day in the last 30 days, using "As per shift time" or your own log in and log out pairs. Once approved, they replace that day's punches; the old punches are kept in the Audit trail. 3 a month.
+  - **Overtime (OT-)**: time after your shift end, at least 30 minutes and inside your punched time. Shown in reports.
+  - **Break permission (BP-)**: hours off inside your shift. Approved breaks are not counted as shortage. 4 hours a month.
+- **My requests**: every request in one list, filtered by type and Pending / Approved / Rejected, with a ⋮ menu to view or delete. The detail shows the approval timeline.
+- **Report**: Today, Week or Month, with average in and out, worked, shortage, present, late, absent, leave and overtime, and a detailed day-by-day list.
+- **Team report**: present, on leave, late in and not in for any date. Tap a person for their report.
+- **Approvals**: one queue for all four request types, with Approve and Reject (optional remark).
+- **Shifts and limits** (web, HR): add shifts (S1, S2…), assign one per person, and set the monthly limits and required minutes per day.
+- **Web Attendance page**: the existing summary and punch card, plus Attendance requests (with Approval), the monthly report (with Regularize) and Shifts & limits.
+
+Database: new tables only (`shifts`, `employee_shifts`, `att_requests`, `att_approvals`), created automatically on start. Existing attendance data is unchanged. Approved regularizations replace that day's punches.
 
 ## What's new in 0.7: leave management
 
@@ -283,7 +307,7 @@ Build the frontend **before** starting the backend. The backend only serves `fro
 |---|---|
 | http://localhost:5173 | React app (development mode) |
 | http://localhost:8000 | React app + API (single-server mode) |
-| http://localhost:8000/api/health | Backend health check: `{"ok":true,"version":"0.7.0"}` |
+| http://localhost:8000/api/health | Backend health check: `{"ok":true,"version":"0.8.0"}` |
 | http://localhost:8000/api/docs | Interactive API documentation (Swagger UI) |
 
 ---

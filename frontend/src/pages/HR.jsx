@@ -5,6 +5,7 @@ import { initials, roleNames, taskCode } from '../lib/format.js';
 import { Area, Badge, Btn, Empty, Form, FormError, Header, Input, Select, Stat, useOS } from '../ui.jsx';
 import { openDetails, openNew } from '../actions.jsx';
 import { QuickActions } from './Quick.jsx';
+import { AttMonthPanel, AttRequestsPanel, AttRulesPanel, openAttRequest } from './AttendanceRequests.jsx';
 
 export const ROLE_LABEL = { admin: 'Main Admin', hr: 'HR', head: 'Team Head', member: 'Team Member', client: 'Client' };
 const STATUS_TEXT = { present: 'Present', late: 'Late in', on_leave: 'On leave', not_in: 'Not in' };
@@ -213,6 +214,7 @@ export function AttendancePage() {
   return <>
     <Header kicker="PEOPLE & HR" heading="Attendance" sub={<>Punches are stored in UTC and shown in India time. <Scope text={scope} /></>}>
       <input className="date-input" type="date" value={day} max={os.today()} onChange={e => setDay(e.target.value)} aria-label="Date" />
+      <Btn action="att-request" cls="button primary" onClick={() => openAttRequest(os)}>+ New request</Btn>
     </Header>
     <div className="stats">
       <Stat label="Present" value={count(['present', 'late'])} sub="Punched in" />
@@ -230,6 +232,9 @@ export function AttendancePage() {
       </section>
       {today && <PunchCard me={today.me} onChange={reload} />}
     </div>
+    <AttRequestsPanel />
+    <AttMonthPanel />
+    <AttRulesPanel />
   </>;
 }
 

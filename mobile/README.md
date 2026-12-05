@@ -31,6 +31,10 @@ The bottom tabs follow the signed-in role:
 
 Punching in asks once for location permission (`expo-location`). If the person says no, the punch is still saved without a location. Because `expo-location` is a new native module, make a new development or store build (EAS) after updating; Expo Go already includes it.
 
+### Attendance (0.8)
+
+`src/screens/attendance.js` is the Option B design: punch strip, month calendar with the tap-a-day sheet, totals, request tiles, today's logs. Routes: `/attendance` (tab), `/my-attendance`, `/att-request?kind=&date=`, `/att-requests?kind=`, `/att-detail?id=`, `/att-report?employee_id=`, `/att-team`, `/att-approvals`, and the sheet `sheet/att-reject`. The time and date pickers are built in, so no new native module is needed.
+
 ### Leave management (0.7)
 
 `src/screens/leave.js` has the Leave home (tabs, balance table, filters, paged list with a ⋮ menu), Apply leave (calendar pickers built in, no new native module), Request comp-off, Leave detail with the approval timeline, and Approvals. Routes: `/leave` (tab), `/my-leave`, `/leave-apply`, `/compoff-apply`, `/leave-detail?id=`, `/leave-approvals`, and the sheets `sheet/leave-reject` and `sheet/leave-cancel`.

@@ -1,4 +1,4 @@
-# Onespace API reference (0.7.0)
+# Onespace API reference (0.8.0)
 
 The Python backend (`backend/`, FastAPI) serves one REST API used by both the web dashboard (`frontend/`) and the Android / iOS app (`mobile/`). Interactive documentation with request schemas is built in at **`/api/docs`** (OpenAPI JSON at `/api/openapi.json`).
 
@@ -179,3 +179,23 @@ Each request has an approval chain in `leave_approvals`: Team Head (step 1), the
 | POST | `/api/hr/leave/compoff` | `{date, day_type, reason*}`: a past week off or holiday you worked |
 | GET | `/api/hr/leave/compoff` | `{available, used, earned, next_expiry, expiry_days}` |
 | POST | `/api/hr/rules` | adds `leave_chain` (`head_hr` \| `head`), `co_expiry_days`, `skip_holidays`, `balance_exempt` [codes] |
+
+## Attendance requests and reports (0.8)
+
+Request kinds and codes: `late_early` (LE-), `regularize` (MIS-), `overtime` (OT-), `break` (BP-). Each has an approval chain in `att_approvals`: Team Head, then HR. Times are local `HH:MM`.
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/api/hr/attendance/summary` | `limits`, `used` this month, `pending` per kind, `waiting_for_me`, `team` {in,total} for heads/HR, `shift` |
+| GET | `/api/hr/attendance/report?from=&to=&employee_id=` | `days` [{date, status, first_in, last_out, worked/late/short/break/overtime_minutes, shift}] and `totals`; up to 92 days; yourself or people in your scope |
+| GET | `/api/hr/attendance/day?date=&employee_id=` | one day plus `logs` (with location for yourself/HR), `requests`, `can_regularize` |
+| POST | `/api/hr/attendance/requests` | `{kind, date, reason*}` plus: late_early `{sub_type: late\|early\|both, from_time, to_time}`; regularize `{as_per_shift}` or `{punches: [{type: in\|out, time}]}`; overtime/break `{from_time, to_time}` |
+| GET | `/api/hr/attendance/requests?kind=&status=&scope=mine\|team&page=&per_page=` | `requests`, `counts`, `has_more` |
+| GET | `/api/hr/attendance/requests/{id}` | with `timeline` |
+| POST | `/api/hr/attendance/requests/{id}/decision` | `{action: approve\|reject\|delete, note?}` |
+| GET | `/api/hr/attendance/approvals` | waiting for you, `counts` per kind |
+| GET/POST | `/api/hr/shifts` | list (with people and their shift) / save `{id?, code, name, start_time, end_time, active}` (HR) |
+| POST | `/api/hr/shifts/assign` | `{employee_id, shift_id}` (HR) |
+| POST | `/api/hr/attendance/rules` | `late_early_limit`, `regularize_limit`, `regularize_days`, `break_limit_minutes`, `ot_min_minutes`, `required_minutes` (HR) |
+
+`/api/bootstrap` → `hr.att_waiting` is the attendance approval count.
