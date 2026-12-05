@@ -1,4 +1,4 @@
-# Onespace API reference (0.8.1)
+# Onespace API reference (0.8.2)
 
 The Python backend (`backend/`, FastAPI) serves one REST API used by both the web dashboard (`frontend/`) and the Android / iOS app (`mobile/`). Interactive documentation with request schemas is built in at **`/api/docs`** (OpenAPI JSON at `/api/openapi.json`).
 

@@ -1,4 +1,4 @@
-# Onespace 0.8.1 — Python API + React web + React Native mobile
+# Onespace 0.8.2 — Python API + React web + React Native mobile
 
 Onespace is an agency workspace for clients, engagements, deliverables, approvals, agreements, client funds, time, monthly billing, reports and a client portal. This project is the **WordPress plugin rebuilt as a Python API with two front ends**:
 
@@ -307,7 +307,7 @@ Build the frontend **before** starting the backend. The backend only serves `fro
 |---|---|
 | http://localhost:5173 | React app (development mode) |
 | http://localhost:8000 | React app + API (single-server mode) |
-| http://localhost:8000/api/health | Backend health check: `{"ok":true,"version":"0.8.1"}` |
+| http://localhost:8000/api/health | Backend health check: `{"ok":true,"version":"0.8.2"}` |
 | http://localhost:8000/api/docs | Interactive API documentation (Swagger UI) |
 
 ---

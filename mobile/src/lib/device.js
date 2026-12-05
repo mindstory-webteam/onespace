@@ -1,5 +1,6 @@
 // Device features: CSV export (share sheet), print / save as PDF, photo picking and links.
 import { Alert, Linking, Platform } from 'react-native';
+import * as ImageManipulator from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
@@ -59,20 +60,39 @@ export async function sharePdf(title, body) {
   await Sharing.shareAsync(uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: title });
 }
 
-// Lets the person take a photo or choose one. Resolves to an ImagePicker asset or null.
+// Phone photos are often 3–8 MB (and HEIC on iPhone). Shrink to at most `max` px on the long side as a JPEG
+// (~200–600 KB) so uploads stay under the server's limits and work on slow mobile data.
+export async function shrinkImage(asset, max = 1600) {
+  if (!asset?.uri) return asset;
+  try {
+    const big = Math.max(asset.width || 0, asset.height || 0);
+    const resize = big > max ? [{ resize: (asset.width || 0) >= (asset.height || 0) ? { width: max } : { height: max } }] : [];
+    const out = await ImageManipulator.manipulateAsync(asset.uri, resize, { compress: 0.8, format: ImageManipulator.SaveFormat.JPEG });
+    const shrunk = { uri: out.uri, width: out.width, height: out.height, mimeType: 'image/jpeg', fileName: 'photo.jpg' };
+    if (web) {
+      const blob = await (await fetch(out.uri)).blob();
+      shrunk.file = new globalThis.File([blob], 'photo.jpg', { type: 'image/jpeg' }); // the browser File, not expo-file-system's
+    }
+    return shrunk;
+  } catch {
+    return asset; // fall back to the original; the server still checks the size
+  }
+}
+
+// Lets the person take a photo or choose one. Resolves to an ImagePicker asset (shrunk to a JPEG) or null.
 export function pickImage({ camera = true } = {}) {
   return new Promise(resolve => {
     const library = async () => {
       const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!web && !perm.granted) { Alert.alert('Photos access needed', 'Allow photo access in Settings to choose an image.'); resolve(null); return; }
       const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.85 });
-      resolve(res.canceled ? null : res.assets[0]);
+      resolve(res.canceled ? null : await shrinkImage(res.assets[0]));
     };
     const shoot = async () => {
       const perm = await ImagePicker.requestCameraPermissionsAsync();
       if (!perm.granted) { Alert.alert('Camera access needed', 'Allow camera access in Settings to take a photo.'); resolve(null); return; }
       const res = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.85 });
-      resolve(res.canceled ? null : res.assets[0]);
+      resolve(res.canceled ? null : await shrinkImage(res.assets[0]));
     };
     if (web || !camera) { library().catch(() => resolve(null)); return; }
     Alert.alert('Add image', undefined, [

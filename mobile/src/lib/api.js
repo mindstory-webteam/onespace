@@ -89,7 +89,18 @@ export function upload(path, field, asset) {
   const name = asset.fileName || 'photo.' + ((asset.mimeType || 'image/jpeg').split('/')[1] || 'jpg').replace('jpeg', 'jpg');
   if (Platform.OS === 'web' && asset.file) form.append(field, asset.file, asset.file.name || name);
   else form.append(field, { uri: asset.uri, name, type: asset.mimeType || 'image/jpeg' });
-  return send(path, { method: 'POST', headers: { ...authHeaders(), Accept: 'application/json' }, body: form });
+  return sendUpload(path, form);
+}
+
+// Uploads: a dropped connection usually means the file was too big for the server (or the network dropped mid-way).
+async function sendUpload(path, form) {
+  try {
+    return await send(path, { method: 'POST', headers: { ...authHeaders(), Accept: 'application/json' }, body: form });
+  } catch (e) {
+    if (e.code === 'network') e.message = 'The upload did not reach Onespace. The file may be too large for the server, or the connection dropped. Try again on Wi-Fi or with a smaller file.';
+    if (e.status === 413) e.message = 'That file is too large for the server. Choose a smaller one.';
+    throw e;
+  }
 }
 
 export const auth = {
@@ -111,5 +122,5 @@ export function uploadForm(path, fields, field, asset) {
   const name = asset.name || asset.fileName || 'document.' + ((asset.mimeType || 'image/jpeg').split('/')[1] || 'jpg').replace('jpeg', 'jpg');
   if (Platform.OS === 'web' && asset.file) form.append(field, asset.file, asset.file.name || name);
   else form.append(field, { uri: asset.uri, name, type: asset.mimeType || 'application/octet-stream' });
-  return send(path, { method: 'POST', headers: { ...authHeaders(), Accept: 'application/json' }, body: form });
+  return sendUpload(path, form);
 }

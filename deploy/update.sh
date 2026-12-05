@@ -23,5 +23,13 @@ install -m 755 "$APP/deploy/backup.sh" /usr/local/bin/onespace-backup
 install -m 644 "$APP/deploy/onespace.service" /etc/systemd/system/onespace.service
 systemctl daemon-reload
 systemctl restart onespace
+# Uploads: documents can be 10 MB, so nginx must accept at least 12 MB (older installs had 8 MB).
+NG=/etc/nginx/sites-available/onespace
+if [[ -f $NG ]] && grep -q 'client_max_body_size' "$NG" && ! grep -q 'client_max_body_size 12m' "$NG"; then
+  echo "==> Raising the nginx upload limit to 12 MB"
+  cp "$NG" "$NG.bak"
+  sed -i -E 's/client_max_body_size [0-9]+[mMkK];/client_max_body_size 12m;/' "$NG"
+  if nginx -t 2>/dev/null; then systemctl reload nginx; else cp "$NG.bak" "$NG"; echo "nginx check failed; kept the old setting." >&2; fi
+fi
 for _ in $(seq 1 20); do curl -fsS http://127.0.0.1:8000/api/health && echo && echo "Update complete." && exit 0; sleep 1; done
 echo "The API did not come back. See: journalctl -u onespace -n 50 --no-pager" >&2; exit 1
