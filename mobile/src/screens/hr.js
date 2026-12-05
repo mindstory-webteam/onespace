@@ -27,7 +27,7 @@ export const LeaveBadge = ({ s }) => <Badge tone={LEAVE_TONE[s] || 'nt'} text={c
 export function LoadError({ error, retry }) {
   return (
     <Page header={<Bar title="" />}>
-      <View style={{ padding: 20 }}><Empty text="Could not load this page" sub={/not found|404/i.test(error) ? 'The server has not been updated for this feature yet. Ask your admin to update Onespace.' : error} /></View>
+      <View style={{ padding: 20 }}><Empty text="Could not load this page" sub={/no route|not found|404/i.test(error) ? 'The server has not been updated for this feature yet. Ask your admin to update Onespace.' : error} /></View>
       <View style={{ paddingHorizontal: 20 }}><Btn full label="Try again" onPress={retry} /></View>
     </Page>
   );

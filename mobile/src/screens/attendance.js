@@ -41,6 +41,8 @@ const lastDay = ym => { const [y, m] = ym.split('-').map(Number); return `${ym}-
 const shiftYm = (ym, n) => { const [y, m] = ym.split('-').map(Number); const d = new Date(y, m - 1 + n, 1); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; };
 const longDay = d => { const x = new Date(d + 'T12:00:00'); return `${WD[x.getDay()]}, ${x.getDate()} ${MON[x.getMonth()].slice(0, 3)}`; };
 const shortDay = d => { const x = new Date(d + 'T12:00:00'); return `${WD[x.getDay()].slice(0, 3)} ${x.getDate()} ${MON[x.getMonth()].slice(0, 3)}`; };
+const oldServer = e => /no route|not found|404/i.test(String(e || ''));
+const UPDATE_MSG = 'Your Onespace server needs the 0.8 update for this. Ask your admin to run the update; punching in and out works now.';
 const toMin = t => (t ? +t.slice(0, 2) * 60 + +t.slice(3, 5) : 0);
 const ampm = t => { if (!t) return ''; const h = +t.slice(0, 2), m = t.slice(3, 5); return `${h % 12 || 12}:${m} ${h < 12 ? 'am' : 'pm'}`; };
 
@@ -189,12 +191,19 @@ function Tile({ kind, icon, label, sub, badge, onPress }) {
   );
 }
 
-function DaySheet({ date, today, onClose }) {
+function DaySheet({ date, today, me, onClose }) {
   const [d, , error] = useData(date ? 'hr/attendance/day?date=' + date : '');
   const ready = d && d.date === date;
   return (
     <BottomSheet visible={!!date} onClose={onClose}>
-      {!ready ? (error ? <ErrorCard error={error} retry={onClose} /> : <View style={{ height: 220 }}><Loading /></View>) : <ScrollView style={{ maxHeight: 560 }}>
+      {!ready && error ? <View>
+        <T w={700} size={17}>{date ? longDay(date) : ''}</T>
+        {oldServer(error) ? <Small style={{ marginTop: 6 }}>{UPDATE_MSG}</Small> : <View style={{ marginTop: 10 }}><ErrorCard error={error} retry={onClose} /></View>}
+        {date === today && me && <>
+          <T w={600} size={12} color={C.muted} style={{ marginTop: 14, marginBottom: 4 }}>Punches</T>
+          {me.logs.length ? me.logs.map((l, i) => <LogRow key={i} l={l} first={i === 0} />) : <Small>No punches yet today.</Small>}
+        </>}
+      </View> : !ready ? <View style={{ height: 220 }}><Loading /></View> : <ScrollView style={{ maxHeight: 560 }}>
         <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
           <View style={{ flex: 1 }}><T w={700} size={17}>{longDay(d.date)}</T><Small>Shift {d.shift.code} · {ampm(d.shift.start)} – {ampm(d.shift.end)}</Small></View>
           <Badge tone={DAY_TONE[d.status]} text={d.status === 'late' && d.short_minutes ? 'Late · short' : DAY_LABEL[d.status]} />
@@ -253,7 +262,10 @@ export function AttendanceHome({ stacked }) {
     <Page onRefresh={refresh} header={<Bar title="Attendance" back={!!stacked} right={approvalBtn} />}>
       <View style={{ paddingHorizontal: 20 }}><PunchStrip me={t.me} onChange={refresh} /></View>
       <View style={{ paddingHorizontal: 20, paddingTop: 12 }}>
-        {errR && !rep ? <ErrorCard error={errR} retry={reloadRep} /> : <MonthCalendar ym={ym} today={today} days={rep?.from?.startsWith(ym) ? rep.days : []} onPick={setPick} onShift={n => setYm(shiftYm(ym, n))} />}
+        {errR && !oldServer(errR) && <View style={{ marginBottom: 12 }}><ErrorCard error={errR} retry={reloadRep} /></View>}
+        {errR && oldServer(errR) && <Card style={{ padding: 12, marginBottom: 12, flexDirection: 'row', gap: 10, alignItems: 'center', backgroundColor: '#fff8f2', borderColor: '#f6dcc6' }}>
+          <Icon name="alert" size={18} color="#9a4a07" /><Small style={{ flex: 1 }}>{UPDATE_MSG}</Small></Card>}
+        <MonthCalendar ym={ym} today={today} days={rep?.from?.startsWith(ym) ? rep.days : []} onPick={setPick} onShift={n => setYm(shiftYm(ym, n))} />
       </View>
       <Row style={{ gap: 8, paddingHorizontal: 20, paddingTop: 12 }}>
         {[[tot?.present, 'Present', GREEN], [tot?.late, 'Late', '#9a4a07'], [tot?.absent, 'Absent', RED], [tot ? clock(tot.overtime_minutes).replace(':00', '') + ' h' : '—', 'Overtime', '#5b3f99']].map(([n, l, c]) => (
@@ -284,7 +296,7 @@ export function AttendanceHome({ stacked }) {
       <Card style={{ marginHorizontal: 20 }}>
         {t.me.logs.length ? t.me.logs.map((l, i) => <LogRow key={l.timestamp} l={l} first={i === 0} />) : <View style={{ padding: 16 }}><Empty text="No punches yet" sub="Punch in when you start work." /></View>}
       </Card>
-      <DaySheet date={pick} today={today} onClose={() => setPick('')} />
+      <DaySheet date={pick} today={today} me={t.me} onClose={() => setPick('')} />
     </Page>
   );
 }

@@ -168,10 +168,11 @@ export function Skeleton() {
 
 export function ErrorCard({ error, retry }) {
   const off = isOffline(error);
+  const old = /no route|not found|404/i.test(String(error || ''));
   return (
     <Card style={{ padding: 16, flexDirection: 'row', gap: 12, alignItems: 'center' }}>
       <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: '#ffece8', alignItems: 'center', justifyContent: 'center' }}><Icon name="alert" size={20} color={RED} /></View>
-      <View style={{ flex: 1 }}><T w={700}>{off ? 'You are offline' : 'Could not load'}</T><Small>{off ? 'Check your connection. Showing what was last loaded.' : error}</Small></View>
+      <View style={{ flex: 1 }}><T w={700}>{off ? 'You are offline' : old ? 'Server update needed' : 'Could not load'}</T><Small>{off ? 'Check your connection. Showing what was last loaded.' : old ? 'Your Onespace server is older than this app. Ask your admin to run the update.' : error}</Small></View>
       <Btn small label="Retry" onPress={retry} />
     </Card>
   );
