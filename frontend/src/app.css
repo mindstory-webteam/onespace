@@ -56,3 +56,14 @@ td small{display:block}
 .holiday-next>span:last-child small{display:block;color:#1f6363;font-weight:600;font-size:12px}.holiday-next>span:last-child strong{display:block;font-size:22px;letter-spacing:-.5px}.holiday-next>span:last-child span{font-size:13px;color:#6b6b6b}
 .holiday-date{width:72px;height:72px;border-radius:16px;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center}.holiday-date small{font-size:11px;font-weight:700;color:#1f6363}.holiday-date strong{font-size:28px;font-weight:600;line-height:1}
 tr.muted td{color:#a3a3a3}
+/* 0.7 leave management */
+.req{color:#c0392b}.text-danger{color:#a23c25!important}.text-ok{color:#22693a!important}
+.leave-days{display:block;font-size:30px;font-weight:700;color:#c0392b;line-height:1.2;margin-top:6px}
+.form-content .field{display:block;font-size:12px;color:#4d6052;font-weight:500;margin-bottom:17px}
+.row-gap{display:flex;gap:18px;flex-wrap:wrap}.truncate{max-width:220px;overflow:hidden;text-overflow:ellipsis}.center{text-align:center}
+.timeline{list-style:none;margin:10px 0 18px;padding:0;border-left:2px solid var(--line)}
+.timeline li{position:relative;padding:4px 0 14px 18px;font-size:12px}
+.timeline li::before{content:"";position:absolute;left:-7px;top:7px;width:12px;height:12px;border-radius:50%;background:#d5d8dd;border:2px solid #fff}
+.timeline .tl-approved::before{background:#2e8b57}.timeline .tl-pending::before{background:#e08a2e}.timeline .tl-rejected::before{background:#c0392b}
+.timeline .tl-approved>span{color:#22693a}.timeline .tl-pending>span{color:#9a4a07}.timeline .tl-rejected>span{color:#a23c25}
+.badge.lv-CL{background:#fff0e4;color:#9a4a07}.badge.lv-SL{background:#eaf1ff;color:#2f55a8}.badge.lv-LOP{background:#ffece8;color:#a23c25}.badge.lv-WH{background:#e8f5ec;color:#22693a}.badge.lv-CO{background:#f1ebfb;color:#5b3f99}

@@ -31,6 +31,10 @@ The bottom tabs follow the signed-in role:
 
 Punching in asks once for location permission (`expo-location`). If the person says no, the punch is still saved without a location. Because `expo-location` is a new native module, make a new development or store build (EAS) after updating; Expo Go already includes it.
 
+### Leave management (0.7)
+
+`src/screens/leave.js` has the Leave home (tabs, balance table, filters, paged list with a ⋮ menu), Apply leave (calendar pickers built in, no new native module), Request comp-off, Leave detail with the approval timeline, and Approvals. Routes: `/leave` (tab), `/my-leave`, `/leave-apply`, `/compoff-apply`, `/leave-detail?id=`, `/leave-approvals`, and the sheets `sheet/leave-reject` and `sheet/leave-cancel`.
+
 ### Quick actions (0.6)
 
 Every home screen shows a 3 × 2 Quick actions grid (Leave, Attendance, Payslip or Payroll for HR, Documents, Opinions, Holidays) with badges, a next-holiday strip and **View all**. New screens: Payslips + payslip detail (opens the printable PDF), Payroll (HR: set salary, generate, publish), Documents (upload by camera or file with `expo-document-picker`, acknowledge policies; HR verifies or returns), Opinions (vote, surveys, ideas with upvotes; HR creates polls), Holidays (pick optional days; HR adds and edits). `expo-document-picker` is a new native module: run `npm install` and make a new development or store build.

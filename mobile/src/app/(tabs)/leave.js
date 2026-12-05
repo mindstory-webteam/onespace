@@ -1,3 +1,5 @@
-import { Leave } from '../../screens/hr';
+import { LeaveHome } from '../../screens/leave';
 
-export default Leave;
+export default function Screen() {
+  return <LeaveHome />;
+}

@@ -1,5 +1,5 @@
-import { Leave } from '../screens/hr';
+import { LeaveHome } from '../screens/leave';
 
 export default function Screen() {
-  return <Leave stacked />;
+  return <LeaveHome stacked />;
 }

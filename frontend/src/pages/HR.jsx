@@ -74,7 +74,7 @@ export function PunchCard({ me, onChange, compact }) {
 function BalanceTable({ balances }) {
   return <div className="table-wrap"><table>
     <thead><tr><th>Type</th><th className="right">Quota</th><th className="right">Availed</th><th className="right">Pending</th><th className="right">Balance</th></tr></thead>
-    <tbody>{balances.map(b => <tr key={b.code}><td><span className="badge">{b.code}</span> {b.name}</td><td className="right">{b.unlimited ? '—' : b.quota}</td><td className="right">{b.availed}</td><td className="right">{b.pending || '—'}</td><td className="right"><strong>{b.unlimited ? '—' : b.balance}</strong></td></tr>)}</tbody>
+    <tbody>{balances.map(b => <tr key={b.code}><td><span className="badge">{b.code}</span> {b.name}</td><td className="right">{b.unlimited ? '—' : b.quota}</td><td className="right text-danger">{b.availed}</td><td className="right">{b.pending || '—'}</td><td className="right"><strong className="text-ok">{b.unlimited ? '—' : b.balance}</strong></td></tr>)}</tbody>
   </table></div>;
 }
 
@@ -85,27 +85,70 @@ export function openApplyLeave(os, onDone) {
 function ApplyLeave({ onDone }) {
   const os = useOS(), S = os.S;
   const [bal] = useApi('hr/leave/balance');
+  const [f, setF] = useState({ type: '', from: os.today(), to: os.today(), day_type: 'full', contact: false });
+  const [days, setDays] = useState(null);
   const boss = S.team.find(u => u.id === S.user.reports_to);
+  const single = f.from && f.from === f.to;
+  useEffect(() => {
+    if (!f.from || !f.to || f.to < f.from) return undefined;
+    let live = true;
+    api(`hr/leave/days?from=${f.from}&to=${f.to}&day_type=${single ? f.day_type : 'full'}`).then(d => live && setDays(d.days)).catch(() => live && setDays(null));
+    return () => { live = false; };
+  }, [f.from, f.to, f.day_type, single]);
+  const b = bal?.balances.find(x => x.code === f.type);
+  const set = k => e => setF(p => ({ ...p, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }));
   return (
     <Form onSubmit={async form => {
-      const b = Object.fromEntries(new FormData(form));
-      const r = await api('hr/leave/apply', { type: b.type, from: b.from, to: b.to || b.from, reason: b.reason });
+      const v = Object.fromEntries(new FormData(form));
+      const r = await api('hr/leave/apply', { type: v.type, from: v.from, to: v.to || v.from, reason: v.reason, day_type: single ? f.day_type : 'full',
+        new_contact: f.contact, contact_phone: v.contact_phone || '', contact_address: v.contact_address || '' });
       os.closeDialog(); os.toast(`${r.code} sent to ${r.approver_name} for approval.`);
       await os.refresh(); await onDone?.();
     }}>
       <div className="form-content">
-        <Select label="Leave type" name="type" options={(bal?.balances || []).map(b => [b.code, `${b.code} · ${b.name}${b.unlimited ? '' : ` · ${b.balance - b.pending} day(s) available`}`])} />
+        <label className="field"><span>Leave type <span className="req">*</span></span>
+          <select name="type" required value={f.type} onChange={set('type')}><option value="">Select leave type</option>
+            {(bal?.balances || []).map(x => <option key={x.code} value={x.code}>{x.code} · {x.name}{x.unlimited ? ' · no limit' : ` · ${x.balance - x.pending} available`}</option>)}</select></label>
+        {b && <p className="hint">Balance: <strong className={!b.unlimited && b.balance - b.pending <= 0 ? 'text-danger' : ''}>{b.unlimited ? 'No limit' : b.balance - b.pending}</strong>{b.exempt ? ' · not limited by balance' : ''}</p>}
         <div className="form-grid">
-          <Input label="From" name="from" type="date" value={os.today()} required />
-          <Input label="To" name="to" type="date" value={os.today()} required />
+          <label className="field"><span>From <span className="req">*</span></span><input name="from" type="date" required value={f.from} onChange={e => setF(p => ({ ...p, from: e.target.value, to: p.to < e.target.value ? e.target.value : p.to }))} /></label>
+          <label className="field"><span>To <span className="req">*</span></span><input name="to" type="date" required min={f.from} value={f.to} onChange={set('to')} /></label>
         </div>
-        <Area label="Reason" name="reason" />
-        <p className="hint">Goes to {boss ? <strong>{boss.name}</strong> : 'HR'}{boss ? ', your reporting manager,' : ' (no reporting manager is set)'} for approval. Leave over your balance (except LOP) or overlapping another request is refused. Working days only.</p>
+        <div className="form-grid">
+          <div className="field"><span>Day type <span className="req">*</span></span>
+            <div className="row-gap"><label className="check-label"><input type="radio" name="dt" checked={!single || f.day_type === 'full'} onChange={() => setF(p => ({ ...p, day_type: 'full' }))} /> Full day</label>
+              <label className="check-label"><input type="radio" name="dt" disabled={!single} checked={single && f.day_type === 'half'} onChange={() => setF(p => ({ ...p, day_type: 'half' }))} /> Half day</label></div>
+            {!single && <small className="hint">Half day only when From and To are the same day.</small>}</div>
+          <div className="field"><span>Days</span><strong className="leave-days">{days ?? '—'}</strong><small className="hint">Week offs and holidays are skipped.</small></div>
+        </div>
+        <Area label="Reason *" name="reason" required />
+        <label className="check-label"><input type="checkbox" checked={f.contact} onChange={set('contact')} /> Enter new contact details</label>
+        {f.contact && <div className="form-grid"><Input label="Contact number *" name="contact_phone" type="tel" required /><Input label="Address while on leave" name="contact_address" /></div>}
+        <p className="hint">Goes to {boss ? <><strong>{boss.name}</strong> (Team Head), then HR</> : 'HR'}. Leave over your balance (except LOP and work from home) or overlapping another request is refused.</p>
+        <FormError />
+      </div>
+      <div className="form-footer"><Btn action="close" onClick={os.closeDialog}>Cancel</Btn><button className="button primary">Apply leave</button></div>
+    </Form>
+  );
+}
+
+export function openCompoff(os, onDone) {
+  os.openDialog('Request comp-off', () => (
+    <Form onSubmit={async form => {
+      const v = Object.fromEntries(new FormData(form));
+      const r = await api('hr/leave/compoff', { date: v.date, day_type: v.day_type, reason: v.reason });
+      os.closeDialog(); os.toast(`${r.code} sent to ${r.approver_name} for approval.`); await os.refresh(); await onDone?.();
+    }}>
+      <div className="form-content">
+        <Input label="Day you worked (week off or holiday) *" name="date" type="date" required max={os.today()} />
+        <Select label="Day type" name="day_type" options={[['full', 'Full day (1)'], ['half', 'Half day (0.5)']]} />
+        <Area label="Reason *" name="reason" required />
+        <p className="hint">Once approved by your Team Head and HR, the days are added to your comp-off (CO) balance. They expire after the number of days set in the leave rules.</p>
         <FormError />
       </div>
       <div className="form-footer"><Btn action="close" onClick={os.closeDialog}>Cancel</Btn><button className="button primary">Send for approval</button></div>
     </Form>
-  );
+  ));
 }
 
 export function openLeaveDecision(os, r, onDone) {
@@ -114,29 +157,43 @@ export function openLeaveDecision(os, r, onDone) {
 
 function LeaveDecision({ r, onDone }) {
   const os = useOS();
+  const [d] = useApi('hr/leave/requests/' + r.id);
   async function act(form, action) {
-    const note = new FormData(form).get('note');
-    await api(`hr/leave/requests/${r.id}/decision`, { action, note });
-    os.closeDialog(); os.toast(action === 'approve' ? 'Leave approved. Balance updated.' : action === 'reject' ? 'Leave rejected.' : 'Request cancelled.');
+    const note = new FormData(form).get('note') || '';
+    if (action === 'delete' && !window.confirm(`Delete ${r.code}? This cannot be undone.`)) return;
+    if (action === 'cancel-request') {
+      const out = await api(`hr/leave/requests/${r.id}/cancel-request`, { reason: note });
+      os.closeDialog(); os.toast(`${out.code} sent to ${out.approver_name} for approval.`); await os.refresh(); await onDone?.(); return;
+    }
+    const out = await api(`hr/leave/requests/${r.id}/decision`, { action, note });
+    os.closeDialog();
+    os.toast(action === 'approve' ? (out.status === 'approved' ? 'Approved. Balance updated.' : `Approved. Sent to ${out.approver_name}.`) : action === 'reject' ? 'Rejected.' : 'Request deleted.');
     await os.refresh(); await onDone?.();
   }
+  const x = d || r;
+  const when = v => (v ? new Date(v).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }) : '');
   return (
     <Form onSubmit={async (form, e) => act(form, e.nativeEvent.submitter?.value || 'approve')}>
       <div className="form-content">
         <div className="detail-grid">
-          <div><small>Type</small><strong>{r.type}</strong></div><div><small>Days</small><strong>{r.days}</strong></div>
-          <div><small>Dates</small><strong>{range(r)}</strong></div><div><small>Approver</small><strong>{r.approver_name}</strong></div>
-          <div><small>Status</small><strong><LeaveBadge s={r.status} /></strong></div><div><small>Requested</small><strong>{new Date(r.created_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' })}</strong></div>
+          <div><small>{x.kind === 'compoff' ? 'Comp-off' : x.kind === 'cancel' ? 'Cancellation of ' + (x.parent_code || '') : 'Type'}</small><strong>{x.type_name || x.type}</strong></div><div><small>Days</small><strong>{x.days}{x.day_type === 'half' ? ' (half day)' : ''}</strong></div>
+          <div><small>Dates</small><strong>{range(x)}</strong></div><div><small>Status</small><strong><LeaveBadge s={x.status} />{x.cancel_pending ? ' · cancel pending' : ''}</strong></div>
+          <div><small>Person</small><strong>{x.employee_name}</strong></div><div><small>Requested</small><strong>{when(x.created_at)}</strong></div>
+          {x.contact_phone && <div><small>Contact while away</small><strong>{x.contact_phone}{x.contact_address ? ' · ' + x.contact_address : ''}</strong></div>}
         </div>
-        {r.reason && <p className="prose mt">{r.reason}</p>}
-        {r.note && <p className="hint">Decision note: {r.note}</p>}
-        {r.can_decide && <Area label="Note (needed to reject)" name="note" />}
+        {x.reason && <p className="prose mt">{x.reason}</p>}
+        {d?.timeline && <><h3 className="mt">Approval</h3><ol className="timeline">{d.timeline.map(a => (
+          <li key={a.step} className={'tl-' + a.status}><strong>{a.name}</strong> <small>· {a.role}</small><br />
+            <span>{{ approved: 'Approved · ' + when(a.decided_at), pending: 'Waiting for approval', rejected: 'Rejected · ' + when(a.decided_at), waiting: 'Next, after the step above', skipped: 'Not needed' }[a.status]}</span>
+            {a.decided_by_name && <small> · by {a.decided_by_name}</small>}{a.remark && <p className="hint">“{a.remark}”</p>}</li>))}</ol></>}
+        {(x.can_decide || x.can_request_cancel) && <Area label={x.can_decide ? 'Remark (optional)' : 'Reason for cancelling (optional)'} name="note" />}
         <FormError />
       </div>
       <div className="form-footer">
         <Btn action="close" onClick={os.closeDialog}>Close</Btn>
-        {r.mine && r.status === 'pending' && <button className="button" name="action" value="cancel">Cancel request</button>}
-        {r.can_decide && <><button className="button" name="action" value="reject">Reject</button><button className="button primary" name="action" value="approve">Approve</button></>}
+        {x.can_delete && <button className="button" name="action" value="delete">Delete request</button>}
+        {x.can_request_cancel && <button className="button" name="action" value="cancel-request">Request cancellation</button>}
+        {x.can_decide && <><button className="button" name="action" value="reject">Reject</button><button className="button primary" name="action" value="approve">Approve</button></>}
       </div>
     </Form>
   );
@@ -180,34 +237,46 @@ export function AttendancePage() {
 
 export function LeavePage() {
   const os = useOS(), S = os.S;
+  const [kind, setKind] = useState('leave');
   const [tab, setTab] = useState('pending');
+  const [pages, setPages] = useState(1);
   const [scope, setScope] = useState(S.permissions.hr ? '' : S.user.role === 'head' ? '' : 'mine');
-  const [req, reloadReq] = useApi(`hr/leave/requests?status=${tab}&scope=${scope}`);
+  const [req, reloadReq] = useApi(`hr/leave/requests?status=${tab}&scope=${scope}&kind=${kind}&per_page=${pages * 25}`);
   const [bal, reloadBal] = useApi('hr/leave/balance');
   const [types, reloadTypes] = useApi('hr/leave/types');
-  const reload = async () => { await reloadReq(); await reloadBal(); await reloadTypes(); };
+  const [co, reloadCo] = useApi('hr/leave/compoff');
+  const reload = async () => { await reloadReq(); await reloadBal(); await reloadTypes(); await reloadCo(); };
   const counts = req?.counts || {};
+  const waiting = S.hr?.leave_waiting || 0;
+  const statuses = kind === 'cancel' ? ['pending', 'approved', 'rejected'] : ['pending', 'approved', 'rejected', 'cancelled'];
   return <>
-    <Header kicker="PEOPLE & HR" heading="Leave" sub={<>Requests, balances and decisions. Every action is written to the Audit trail. <Scope text={S.permissions.hr ? 'Everyone' : S.user.role === 'head' ? 'You and your team' : 'Only you'} /></>}>
+    <Header kicker="PEOPLE & HR" heading="Leave" sub={<>Requests, balances and decisions. Team Head approves first, then HR. Every action is written to the Audit trail. <Scope text={S.permissions.hr ? 'Everyone' : S.user.role === 'head' ? 'You and your team' : 'Only you'} /></>}>
+      {waiting > 0 && <Btn action="approvals" onClick={() => { setKind('leave'); setTab('pending'); setScope(''); }}>Approval <span className="nav-count">{waiting}</span></Btn>}
+      <Btn action="compoff" onClick={() => openCompoff(os, reload)}>Request comp-off</Btn>
       <Btn action="apply-leave" cls="button primary" onClick={() => openApplyLeave(os, reload)}>+ Apply leave</Btn>
     </Header>
     <div className="filters">
-      <div className="segmented">{['pending', 'approved', 'rejected', 'cancelled'].map(s => <button key={s} className={tab === s ? 'selected' : ''} onClick={() => setTab(s)}>{s[0].toUpperCase() + s.slice(1)} · {counts[s] || 0}</button>)}</div>
+      <div className="segmented">{[['leave', 'Leave application'], ['cancel', 'Leave cancellation'], ['compoff', 'Comp-off']].map(([v, l]) => <button key={v} className={kind === v ? 'selected' : ''} onClick={() => { setKind(v); setTab('pending'); setPages(1); }}>{l}</button>)}</div>
+      <div className="segmented">{statuses.map(s => <button key={s} className={tab === s ? 'selected' : ''} onClick={() => { setTab(s); setPages(1); }}>{s[0].toUpperCase() + s.slice(1)} · {counts[s] || 0}</button>)}</div>
       {(S.permissions.hr || S.user.role === 'head') && <div className="segmented">{[['mine', 'Mine'], ['', S.permissions.hr ? 'Everyone' : 'My team']].map(([v, l]) => <button key={v} className={scope === v ? 'selected' : ''} onClick={() => setScope(v)}>{l}</button>)}</div>}
     </div>
     <div className="dashboard-grid">
       <section className="panel">
         {req?.requests.length ? <div className="table-wrap"><table>
-          <thead><tr><th>Request</th><th>Person</th><th>Type</th><th>Dates</th><th>Days</th><th>Approver</th><th>Status</th><th></th></tr></thead>
+          <thead><tr><th>Request</th><th>Person</th><th>Type</th><th>Reason</th><th>Dates</th><th>Days</th><th>Waiting for</th><th>Status</th><th></th></tr></thead>
           <tbody>{req.requests.map(r => <tr key={r.id} data-open onClick={() => openLeaveDecision(os, r, reload)}>
-            <td><strong>{r.code}</strong></td><td><Person name={r.employee_name} /></td><td><span className="badge">{r.type}</span></td><td>{range(r)}</td><td>{r.days}</td><td>{r.approver_name}</td><td><LeaveBadge s={r.status} /></td>
-            <td>{r.can_decide ? <span className="text-link">Review →</span> : null}</td></tr>)}</tbody>
+            <td><strong>{r.code}</strong></td><td><Person name={r.employee_name} /></td><td><span className={'badge lv-' + r.type}>{r.type}:{r.days}</span>{r.day_type === 'half' ? <small> half</small> : null}</td>
+            <td className="truncate">{r.reason}</td><td>{range(r)}</td><td>{r.days}</td><td>{r.status === 'pending' ? `${r.approver_name}${r.steps > 1 ? ` (${r.step_now}/${r.steps})` : ''}` : '—'}</td>
+            <td><LeaveBadge s={r.status} />{r.cancel_pending ? <small> · cancel pending</small> : null}</td>
+            <td>{r.can_decide ? <span className="text-link">Review →</span> : r.can_request_cancel ? <span className="text-link">Cancel…</span> : null}</td></tr>)}</tbody>
         </table></div> : <Empty text={`No ${tab} requests`} sub="Requests appear here as soon as they are sent." />}
-        <p className="panel-note">Approving deducts the balance. Rejecting needs a note and changes nothing. LOP is allowed over balance.</p>
+        {req?.has_more && <div className="center mt"><button className="button" onClick={() => setPages(n => n + 1)}>Load more</button></div>}
+        <p className="panel-note">The last approval deducts the balance; a rejection changes nothing. Cancelling approved leave goes to the same approvers and returns the days. LOP and work from home are not limited by balance.</p>
       </section>
       <section className="panel">
         <div className="panel-heading"><div><h2>My leave balance</h2><p>{bal?.year}</p></div></div>
         {bal && <BalanceTable balances={bal.balances} />}
+        {co && <p className="panel-note">Comp-off: <strong>{co.available}</strong> available{co.next_expiry ? `, next expiry ${co.next_expiry}` : ''}. Comp-off days expire {co.expiry_days} days after the day worked.</p>}
       </section>
     </div>
     {types?.can_edit && <LeaveTypes types={types.types} rules={types.rules} onSaved={reload} />}
@@ -237,13 +306,19 @@ function LeaveTypes({ types, rules, onSaved }) {
   const editRules = () => os.openDialog('Attendance & leave rules', () => (
     <Form onSubmit={async form => {
       const b = Object.fromEntries(new FormData(form));
-      await api('hr/rules', { day_start: b.day_start, late_grace: +b.late_grace, working_days: [...form.querySelectorAll('[name="wd"]:checked')].map(x => +x.value) });
+      await api('hr/rules', { day_start: b.day_start, late_grace: +b.late_grace, working_days: [...form.querySelectorAll('[name="wd"]:checked')].map(x => +x.value),
+        leave_chain: b.leave_chain, co_expiry_days: +b.co_expiry_days, skip_holidays: !!b.skip_holidays, balance_exempt: [...form.querySelectorAll('[name="ex"]:checked')].map(x => x.value) });
       os.closeDialog(); os.toast('Rules saved.'); await onSaved();
     }}>
       <div className="form-content">
         <div className="form-grid"><Input label="Day starts" name="day_start" type="time" value={rules.day_start} /><Input label="Late after (grace, minutes)" name="late_grace" type="number" min="0" max="240" value={rules.late_grace} /></div>
         <p className="hint">Working days (used to count leave days)</p>
         {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d, i) => <label key={d} className="check-label"><input type="checkbox" name="wd" value={i} defaultChecked={rules.working_days.includes(i)} /> {d}</label>)}
+        <label className="check-label"><input type="checkbox" name="skip_holidays" defaultChecked={rules.skip_holidays !== false} /> Don't count holidays as leave days</label>
+        <Select label="Leave approval" name="leave_chain" value={rules.leave_chain || 'head_hr'} options={[['head_hr', 'Team Head, then HR'], ['head', 'Team Head only']]} />
+        <Input label="Comp-off expires after (days)" name="co_expiry_days" type="number" min="1" max="365" value={rules.co_expiry_days || 60} />
+        <p className="hint">Not limited by balance</p>
+        {types.map(t => <label key={t.code} className="check-label"><input type="checkbox" name="ex" value={t.code} defaultChecked={(rules.balance_exempt || ['LOP', 'WH']).includes(t.code)} /> {t.code} · {t.name}</label>)}
         <FormError />
       </div>
       <div className="form-footer"><Btn action="close" onClick={os.closeDialog}>Cancel</Btn><button className="button primary">Save</button></div>

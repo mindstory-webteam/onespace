@@ -256,8 +256,38 @@ def hr_apply(request: Request, b: dict | None = Body(None)):
 
 
 @app.get("/api/hr/leave/requests")
-def hr_requests(request: Request, status: str = "", scope: str = ""):
-    return call(request, hr.requests, status, scope, guard="agency")
+def hr_requests(request: Request, status: str = "", scope: str = "", kind: str = "", page: int = 0, per_page: int = 0):
+    return call(request, hr.requests, status, scope, kind, page, per_page, guard="agency")
+
+
+@app.get("/api/hr/leave/requests/{rid}")
+def hr_request_detail(rid: int, request: Request):
+    return call(request, hr.request_detail, rid, guard="agency")
+
+
+@app.post("/api/hr/leave/requests/{rid}/cancel-request")
+def hr_cancel_request(rid: int, request: Request, b: dict | None = Body(None)):
+    return call(request, hr.cancel_request, rid, body(b), guard="agency")
+
+
+@app.get("/api/hr/leave/days")
+def hr_leave_days(request: Request, day_type: str = "full"):
+    return call(request, hr.days_preview, request.query_params.get("from", ""), request.query_params.get("to", ""), day_type, guard="agency")
+
+
+@app.get("/api/hr/leave/approvals")
+def hr_leave_approvals(request: Request):
+    return call(request, hr.approvals_view, guard="agency")
+
+
+@app.post("/api/hr/leave/compoff")
+def hr_compoff(request: Request, b: dict | None = Body(None)):
+    return call(request, hr.compoff_apply, body(b), guard="agency")
+
+
+@app.get("/api/hr/leave/compoff")
+def hr_compoff_status(request: Request):
+    return call(request, lambda: {**hr.co_status(hr.uid()), "rules": hr.rules()}, guard="agency")
 
 
 @app.post("/api/hr/leave/requests/{rid}/decision")

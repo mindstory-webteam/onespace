@@ -1,2 +1,2 @@
 """Onespace API backend: a FastAPI port of the Onespace 0.4.0 WordPress plugin."""
-VERSION = "0.6.1"
+VERSION = "0.7.0"

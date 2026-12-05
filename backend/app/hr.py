@@ -24,8 +24,10 @@ DEFAULT_TYPES = [
     ("LOP", "Loss of pay", 0, 0, 1, 1),
     ("WH", "Work from home", 24, 0, 0, 1),
     ("WO", "Week off", 0, 0, 1, 0),
+    ("CO", "Comp-off", 0, 0, 0, 1),
 ]
-DEFAULT_RULES = {"day_start": "09:30", "late_grace": 15, "working_days": [0, 1, 2, 3, 4, 5]}  # Mon–Sat
+DEFAULT_RULES = {"day_start": "09:30", "late_grace": 15, "working_days": [0, 1, 2, 3, 4, 5],  # Mon–Sat
+                 "leave_chain": "head_hr", "balance_exempt": ["LOP", "WH"], "co_expiry_days": 60, "skip_holidays": True}
 
 
 # ---- roles and scope --------------------------------------------------------------------
@@ -242,8 +244,9 @@ def attendance_day(day: str = "") -> dict:
 # ---- leave ------------------------------------------------------------------------------
 
 def ensure_types() -> None:
-    if not db.val("SELECT COUNT(*) FROM leave_types"):
-        for code, name, quota, cf, unlimited, deduct in DEFAULT_TYPES:
+    have = {r["code"] for r in db.q("SELECT code FROM leave_types")}
+    for code, name, quota, cf, unlimited, deduct in DEFAULT_TYPES:
+        if not have or (code == "CO" and "CO" not in have):  # Comp-off arrived in 0.7: add it to existing lists too
             db.insert("leave_types", {"code": code, "name": name, "yearly_quota": quota, "carry_forward": cf,
                                       "unlimited": unlimited, "deduct": deduct, "active": 1})
 
@@ -273,7 +276,7 @@ def balance_row(employee_id: int, code: str, year: int) -> dict:
 
 
 def _pending_days(employee_id: int, code: str, year: int, skip_id: int = 0) -> float:
-    return float(db.val("SELECT COALESCE(SUM(days),0) FROM leave_requests WHERE employee_id=? AND type=? AND status='pending' "
+    return float(db.val("SELECT COALESCE(SUM(days),0) FROM leave_requests WHERE employee_id=? AND type=? AND kind='leave' AND status='pending' "
                         "AND substr(from_date,1,4)=? AND id<>?", (employee_id, code, str(year), skip_id)) or 0)
 
 
@@ -281,9 +284,14 @@ def balances(employee_id: int, year: int) -> list[dict]:
     out = []
     for t in types():
         b = balance_row(employee_id, t["code"], year)
+        bal = None if t["unlimited"] else b["balance"]
+        extra = {}
+        if t["code"] == "CO":
+            co = co_status(employee_id)
+            bal, extra = co["available"], {"next_expiry": co["next_expiry"]}
         out.append({"code": t["code"], "name": t["name"], "quota": t["yearly_quota"], "unlimited": bool(t["unlimited"]),
-                    "deduct": bool(t["deduct"]), "balance": None if t["unlimited"] else b["balance"], "availed": b["availed"],
-                    "pending": _pending_days(employee_id, t["code"], year)})
+                    "deduct": bool(t["deduct"]), "balance": bal, "availed": b["availed"], "exempt": _balance_exempt(t["code"]),
+                    "pending": _pending_days(employee_id, t["code"], year), **extra})
     return out
 
 
@@ -307,7 +315,7 @@ def holiday_dates(employee_id: int = 0) -> set[str]:
 def working_days(start: str, end: str, employee_id: int = 0) -> float:
     d0, d1 = dt.date.fromisoformat(start), dt.date.fromisoformat(end)
     allowed = {int(x) for x in rules().get("working_days") or []}
-    off = holiday_dates(employee_id)
+    off = holiday_dates(employee_id) if rules().get("skip_holidays", True) else set()
     n, d = 0, d0
     while d <= d1:
         if d.weekday() in allowed and d.isoformat() not in off:
@@ -323,6 +331,86 @@ def approver_for(employee_id: int) -> int:
     return boss if boss and boss != employee_id and policy.eligible(boss) else 0
 
 
+def chain_for(employee_id: int) -> list[int]:
+    """Approvers in order: the Team Head (reporting manager), then HR (0 = any HR / Main Admin).
+    With no manager it is HR alone; with `leave_chain` set to "head" in the HR rules, the manager alone."""
+    boss = approver_for(employee_id)
+    if not boss:
+        return [0]
+    if rules().get("leave_chain") == "head":
+        return [boss]
+    return [boss, 0]
+
+
+CO_EXPIRY_DEFAULT = 60
+
+
+def _code(prefix: str, rid: int) -> str:
+    return f"{prefix}-{rid:07d}"
+
+
+def _create_request(row: dict, prefix: str = "LV") -> dict:
+    """Insert a request with its approval chain; returns the stored row."""
+    chain = chain_for(row["employee_id"])
+    rid = db.insert("leave_requests", {"code": f"{prefix}-PENDING-{utc_now().timestamp()}", "status": "pending",
+                                       "approver_id": chain[0], "step": 1, "created_at": iso(utc_now()), **row})
+    db.run("UPDATE leave_requests SET code=? WHERE id=?", (_code(prefix, rid), rid))
+    for i, who in enumerate(chain, start=1):
+        db.insert("leave_approvals", {"request_id": rid, "step": i, "approver_id": who, "status": "pending" if i == 1 else "waiting"})
+    return db.one("SELECT * FROM leave_requests WHERE id=?", (rid,))
+
+
+def _approvals(r: dict) -> list[dict]:
+    """The approval steps; requests from before 0.7 get theirs written from the old single-approver fields."""
+    rows = db.q("SELECT * FROM leave_approvals WHERE request_id=? ORDER BY step", (r["id"],))
+    if rows:
+        return rows
+    st = {"pending": "pending", "approved": "approved", "rejected": "rejected"}.get(r["status"], "skipped")
+    db.insert("leave_approvals", {"request_id": r["id"], "step": 1, "approver_id": r["approver_id"], "status": st,
+                                  "remark": r.get("note") or "", "decided_by": r.get("decided_by") or 0, "decided_at": r.get("decided_at") or ""})
+    return db.q("SELECT * FROM leave_approvals WHERE request_id=? ORDER BY step", (r["id"],))
+
+
+def _count_days(start: str, end: str, day_type: str, employee_id: int) -> float:
+    if day_type == "half":
+        if start != end:
+            raise err("Half day is only for a single date (From and To the same).")
+        return 0.5 if working_days(start, end, employee_id) else 0.0
+    return working_days(start, end, employee_id)
+
+
+def _balance_exempt(code: str) -> bool:
+    return code in (rules().get("balance_exempt") or ["LOP", "WH"])
+
+
+def co_status(employee_id: int, today: str = "") -> dict:
+    """Comp-off: credits come from approved comp-off requests and expire after N days; CO leave uses
+    the oldest credits first. Returns available days and the next expiry."""
+    today = today or store.today()
+    days_valid = int(rules().get("co_expiry_days") or CO_EXPIRY_DEFAULT)
+    credits = []
+    for r in db.q("SELECT days, from_date FROM leave_requests WHERE employee_id=? AND kind='compoff' AND status='approved' ORDER BY from_date",
+                  (employee_id,)):
+        exp = (dt.date.fromisoformat(r["from_date"]) + dt.timedelta(days=days_valid)).isoformat()
+        credits.append([float(r["days"]), exp])
+    used = float(db.val("SELECT COALESCE(SUM(days),0) FROM leave_requests WHERE employee_id=? AND kind='leave' AND type='CO' AND status='approved'",
+                        (employee_id,)) or 0)
+    for c in credits:
+        take = min(c[0], used)
+        c[0] -= take
+        used -= take
+    live = [c for c in credits if c[0] > 0 and c[1] >= today]
+    return {"available": sum(c[0] for c in live), "next_expiry": min((c[1] for c in live), default=""), "expiry_days": days_valid,
+            "earned": sum(float(r["days"]) for r in db.q("SELECT days FROM leave_requests WHERE employee_id=? AND kind='compoff' AND status='approved'", (employee_id,))),
+            "used": float(db.val("SELECT COALESCE(SUM(days),0) FROM leave_requests WHERE employee_id=? AND kind='leave' AND type='CO' AND status='approved'", (employee_id,)) or 0)}
+
+
+def _available(employee_id: int, code: str, year: int, skip_id: int = 0) -> float:
+    if code == "CO":
+        return co_status(employee_id)["available"] - _pending_days(employee_id, code, year, skip_id)
+    return balance_row(employee_id, code, year)["balance"] - _pending_days(employee_id, code, year, skip_id)
+
+
 def apply(b: dict) -> dict:
     require_agency()
     code = str(b.get("type") or "").upper()
@@ -333,61 +421,187 @@ def apply(b: dict) -> dict:
     if not start or not end:
         raise err("Choose the from and to dates.")
     if end < start:
-        raise err("The end date is before the start date.")
+        raise err("The To date cannot be before the From date.")
     if start[:4] != end[:4]:
         raise err("Split leave that crosses into a new year into two requests.")
-    days = working_days(start, end, uid())
+    day_type = "half" if b.get("day_type") == "half" else "full"
+    me_id = uid()
+    days = _count_days(start, end, day_type, me_id)
     if days <= 0:
         raise err("Those dates have no working days (weekly offs and holidays are skipped).")
     reason = textarea(b.get("reason"))
-    me_id = uid()
-    clash = db.one("SELECT code FROM leave_requests WHERE employee_id=? AND status IN ('pending','approved') "
+    if not reason:
+        raise err("Add a reason.")
+    phone, address = "", ""
+    if b.get("new_contact"):
+        phone, address = text(b.get("contact_phone"))[:30], textarea(b.get("contact_address"))[:500]
+        if not phone:
+            raise err("Add the contact number, or untick “Enter new contact details”.")
+    clash = db.one("SELECT code FROM leave_requests WHERE employee_id=? AND kind='leave' AND status IN ('pending','approved') "
                    "AND from_date<=? AND to_date>=?", (me_id, end, start))
     if clash:
         raise err(f"These dates overlap {clash['code']}. Cancel or change that request first.", 409)
     year = int(start[:4])
-    if t["deduct"] and not t["unlimited"]:
-        available = balance_row(me_id, code, year)["balance"] - _pending_days(me_id, code, year)
+    if t["deduct"] and not t["unlimited"] and not _balance_exempt(code):
+        available = _available(me_id, code, year)
         if days > available:
             raise err(f"Not enough {code} balance: {available:g} day(s) available after pending requests. "
                       "Use LOP for the extra days.", 422)
-    rid = db.insert("leave_requests", {"code": "LV-PENDING-" + str(utc_now().timestamp()), "employee_id": me_id, "type": code,
-                                       "from_date": start, "to_date": end, "days": days, "reason": reason, "status": "pending",
-                                       "approver_id": approver_for(me_id), "created_at": iso(utc_now())})
-    lv = f"LV-{rid:07d}"
-    db.run("UPDATE leave_requests SET code=? WHERE id=?", (lv, rid))
-    store.audit("leave.applied", 0, {"leave": lv, "type": code, "from": start, "to": end, "days": days})
-    return request_out(db.one("SELECT * FROM leave_requests WHERE id=?", (rid,)))
+    r = _create_request({"employee_id": me_id, "type": code, "kind": "leave", "from_date": start, "to_date": end, "days": days,
+                         "day_type": day_type, "reason": reason, "contact_phone": phone, "contact_address": address})
+    store.audit("leave.applied", 0, {"leave": r["code"], "type": code, "from": start, "to": end, "days": days, "day_type": day_type})
+    return request_out(r)
+
+
+def days_preview(start: str, end: str, day_type: str = "full") -> dict:
+    """How many leave days a date range counts for the signed-in person (week offs and holidays skipped)."""
+    require_agency()
+    start, end = valid_date(start), valid_date(end)
+    if not start or not end or end < start:
+        raise err("Choose the from and to dates.")
+    if (dt.date.fromisoformat(end) - dt.date.fromisoformat(start)).days > 366:
+        raise err("Choose a shorter range.")
+    return {"days": _count_days(start, end, "half" if day_type == "half" else "full", uid())}
+
+
+def compoff_apply(b: dict) -> dict:
+    """Ask for comp-off for a week off or holiday you worked. Approved → CO days you can take later."""
+    require_agency()
+    day = valid_date(b.get("date") or b.get("from"))
+    if not day:
+        raise err("Choose the day you worked.")
+    if day > store.today():
+        raise err("Comp-off is for a day you have already worked.")
+    me_id = uid()
+    if working_days(day, day, me_id):
+        raise err("That is a working day. Comp-off is for a week off or holiday you worked.")
+    reason = textarea(b.get("reason"))
+    if not reason:
+        raise err("Add a reason.")
+    day_type = "half" if b.get("day_type") == "half" else "full"
+    if db.one("SELECT id FROM leave_requests WHERE employee_id=? AND kind='compoff' AND from_date=? AND status IN ('pending','approved')", (me_id, day)):
+        raise err("You already asked for comp-off for that day.", 409)
+    r = _create_request({"employee_id": me_id, "type": "CO", "kind": "compoff", "from_date": day, "to_date": day,
+                         "days": 0.5 if day_type == "half" else 1.0, "day_type": day_type, "reason": reason}, prefix="CO")
+    store.audit("leave.compoff_requested", 0, {"request": r["code"], "date": day})
+    return request_out(r)
+
+
+def cancel_request(rid: int, b: dict) -> dict:
+    """Ask to cancel your own approved leave. Goes through the same approvers; approval returns the days."""
+    require_agency()
+    p = db.one("SELECT * FROM leave_requests WHERE id=?", (absint(rid),))
+    if not p or p["employee_id"] != uid():
+        raise err("Leave request not found.", 404)
+    if p["kind"] != "leave" or p["status"] != "approved":
+        raise err("Only approved leave can be cancelled this way.")
+    if p["to_date"] < store.today():
+        raise err("That leave is already over.")
+    if db.one("SELECT id FROM leave_requests WHERE parent_id=? AND kind='cancel' AND status='pending'", (p["id"],)):
+        raise err("A cancellation for this leave is already waiting for approval.", 409)
+    r = _create_request({"employee_id": p["employee_id"], "type": p["type"], "kind": "cancel", "parent_id": p["id"],
+                         "from_date": p["from_date"], "to_date": p["to_date"], "days": p["days"], "day_type": p["day_type"],
+                         "reason": textarea(b.get("reason")) or f"Cancel {p['code']}"})
+    store.audit("leave.cancel_requested", 0, {"request": r["code"], "leave": p["code"]})
+    return request_out(r)
+
+
+def _current(r: dict) -> dict | None:
+    return next((a for a in _approvals(r) if a["status"] == "pending"), None)
 
 
 def can_decide(r: dict) -> bool:
     if r["status"] != "pending" or r["employee_id"] == uid() or policy.client():
         return False
-    if r["approver_id"] == uid():
+    a = _current(r)
+    if not a:
+        return False
+    if a["approver_id"] and a["approver_id"] == uid():
         return True
-    return is_hr()  # HR / Main Admin decide requests with no manager, and can step in for any request
+    return is_hr()  # HR / Main Admin decide the HR step, and can step in for any step
 
 
 def request_out(r: dict) -> dict:
     out = dict(r)
     out["employee_name"] = name_of(r["employee_id"])
-    out["approver_name"] = name_of(r["approver_id"]) if r["approver_id"] else "HR"
+    steps = _approvals(r)
+    cur = next((a for a in steps if a["status"] == "pending"), None)
+    who = cur["approver_id"] if cur else r["approver_id"]
+    out["approver_name"] = name_of(who) if who else "HR"
+    out["steps"], out["step_now"] = len(steps), (cur["step"] if cur else len(steps))
     out["can_decide"] = can_decide(r)
     out["mine"] = r["employee_id"] == uid()
+    out["can_delete"] = out["mine"] and r["status"] == "pending"
+    out["cancel_pending"] = bool(r["kind"] == "leave" and db.one(
+        "SELECT id FROM leave_requests WHERE parent_id=? AND kind='cancel' AND status='pending'", (r["id"],)))
+    out["can_request_cancel"] = (out["mine"] and r["kind"] == "leave" and r["status"] == "approved"
+                                 and r["to_date"] >= store.today() and not out["cancel_pending"])
+    if r["parent_id"]:
+        par = db.one("SELECT code FROM leave_requests WHERE id=?", (r["parent_id"],))
+        out["parent_code"] = par["code"] if par else ""
     return out
 
 
-def requests(status: str = "", scope: str = "") -> dict:
+def _initials(name: str) -> str:
+    parts = [p for p in (name or "").split() if p]
+    return ("".join(p[0] for p in parts[:2]) or "?").upper()
+
+
+def request_detail(rid: int) -> dict:
     require_agency()
-    ids = scope_ids()
+    r = db.one("SELECT * FROM leave_requests WHERE id=?", (absint(rid),))
+    if not r or not _visible(r):
+        raise err("Leave request not found.", 404)
+    out = request_out(r)
+    timeline = []
+    for a in _approvals(r):
+        if a["approver_id"]:
+            name = name_of(a["approver_id"])
+            by = name_of(a["decided_by"]) if a["decided_by"] and a["decided_by"] != a["approver_id"] else ""
+        else:  # the HR step: show who decided it, else the team
+            name, by = (name_of(a["decided_by"]) if a["decided_by"] else "HR team"), ""
+        timeline.append({"step": a["step"], "approver_id": a["approver_id"], "name": name, "initials": _initials(name) if (a["approver_id"] or a["decided_by"]) else "HR",
+                         "role": "HR" if not a["approver_id"] else ("Team Head" if a["step"] == 1 and len(_approvals(r)) > 1 else "Approver"),
+                         "status": a["status"], "remark": a["remark"], "decided_at": a["decided_at"], "decided_by_name": by})
+    out["timeline"] = timeline
+    out["type_name"] = (leave_type(r["type"]) or {}).get("name", r["type"])
+    return out
+
+
+def _visible(r: dict) -> bool:
+    me = uid()
+    if r["employee_id"] in scope_ids():
+        return True
+    return any(a["approver_id"] == me or a["decided_by"] == me for a in _approvals(r)) or (is_hr())
+
+
+def requests(status: str = "", scope: str = "", kind: str = "", page: int = 0, per_page: int = 0) -> dict:
+    require_agency()
+    rows = db.q("SELECT * FROM leave_requests ORDER BY id DESC")
     if scope == "mine":
-        ids = [uid()]
-    rows = [r for r in db.q("SELECT * FROM leave_requests ORDER BY id DESC")
-            if r["employee_id"] in ids or r["approver_id"] == uid()]
+        rows = [r for r in rows if r["employee_id"] == uid()]
+    else:
+        rows = [r for r in rows if _visible(r)]
+    if kind in ("leave", "cancel", "compoff"):
+        rows = [r for r in rows if r["kind"] == kind]
     counts = {s: sum(1 for r in rows if r["status"] == s) for s in ("pending", "approved", "rejected", "cancelled")}
     if status:
         rows = [r for r in rows if r["status"] == status]
-    return {"requests": [request_out(r) for r in rows], "counts": counts, "waiting_for_me": waiting_count()}
+    total = len(rows)
+    page, per_page = absint(page) or 1, min(absint(per_page), 100)
+    if per_page:
+        rows = rows[(page - 1) * per_page: page * per_page]
+    return {"requests": [request_out(r) for r in rows], "counts": counts, "waiting_for_me": waiting_count(),
+            "page": page, "per_page": per_page, "total": total, "has_more": bool(per_page and page * per_page < total)}
+
+
+def approvals_view() -> dict:
+    require_agency()
+    rows = [r for r in db.q("SELECT * FROM leave_requests WHERE status='pending' ORDER BY id") if can_decide(r)]
+    me = uid()
+    month = store.today()[:7]
+    done = db.val("SELECT COUNT(*) FROM leave_approvals WHERE decided_by=? AND substr(decided_at,1,7)=?", (me, month)) or 0
+    return {"requests": [request_out(r) for r in rows], "waiting": len(rows), "done_this_month": done}
 
 
 def waiting_count() -> int:
@@ -396,39 +610,76 @@ def waiting_count() -> int:
     return sum(1 for r in db.q("SELECT * FROM leave_requests WHERE status='pending'") if can_decide(r))
 
 
+def _finalise(r: dict) -> None:
+    """Last approval: apply the effect of the request."""
+    year = int(r["from_date"][:4])
+    if r["kind"] == "leave":
+        t = leave_type(r["type"]) or {"deduct": 1, "unlimited": 0}
+        bal = balance_row(r["employee_id"], r["type"], year)
+        counted = t["deduct"] and not t["unlimited"] and r["type"] != "CO"
+        if counted and not _balance_exempt(r["type"]) and r["days"] > bal["balance"]:
+            raise err("The balance is no longer enough for this request.", 409)
+        if r["type"] == "CO" and r["days"] > co_status(r["employee_id"])["available"]:
+            raise err("The comp-off balance is no longer enough for this request.", 409)
+        new_balance = bal["balance"] - r["days"] if counted else bal["balance"]
+        db.run("UPDATE leave_balances SET balance=?, availed=availed+? WHERE employee_id=? AND leave_type=? AND year=?",
+               (new_balance, r["days"], r["employee_id"], r["type"], year))
+    elif r["kind"] == "cancel":
+        p = db.one("SELECT * FROM leave_requests WHERE id=?", (r["parent_id"],))
+        if p and p["status"] == "approved":
+            t = leave_type(p["type"]) or {"deduct": 1, "unlimited": 0}
+            counted = t["deduct"] and not t["unlimited"] and p["type"] != "CO"
+            db.run("UPDATE leave_balances SET balance=balance+?, availed=MAX(availed-?,0) WHERE employee_id=? AND leave_type=? AND year=?",
+                   (p["days"] if counted else 0, p["days"], p["employee_id"], p["type"], year))
+            db.run("UPDATE leave_requests SET status='cancelled', decided_by=?, decided_at=?, note=? WHERE id=?",
+                   (uid(), iso(utc_now()), "Cancelled by " + r["code"], p["id"]))
+    # compoff: nothing to write; co_status() counts approved comp-off requests as credits
+
+
 def decide(rid: int, b: dict) -> dict:
     require_agency()
     r = db.one("SELECT * FROM leave_requests WHERE id=?", (absint(rid),))
     if not r:
         raise err("Leave request not found.", 404)
     action = b.get("action")
-    note = textarea(b.get("note"))
-    if action == "cancel":
+    note = textarea(b.get("note") or b.get("remark"))
+    if action in ("cancel", "delete"):
         if r["employee_id"] != uid() or r["status"] != "pending":
-            raise err("Only your own pending request can be cancelled.")
+            raise err("Only your own pending request can be withdrawn.")
+        if action == "delete":
+            db.run("DELETE FROM leave_approvals WHERE request_id=?", (r["id"],))
+            db.run("DELETE FROM leave_requests WHERE id=?", (r["id"],))
+            store.audit("leave.deleted", 0, {"leave": r["code"], "type": r["type"], "from": r["from_date"], "to": r["to_date"]})
+            return {"deleted": True, "code": r["code"]}
         db.run("UPDATE leave_requests SET status='cancelled', decided_by=?, decided_at=? WHERE id=?", (uid(), iso(utc_now()), r["id"]))
+        db.run("UPDATE leave_approvals SET status='skipped' WHERE request_id=? AND status IN ('pending','waiting')", (r["id"],))
         store.audit("leave.cancelled", 0, {"leave": r["code"]})
         return request_out(db.one("SELECT * FROM leave_requests WHERE id=?", (r["id"],)))
     if action not in ("approve", "reject"):
         raise err("Choose approve or reject.")
     if not can_decide(r):
         raise denied()
-    if action == "reject" and not note:
-        raise err("Add a note so the person knows why.")
-    if action == "approve":
-        t = leave_type(r["type"]) or {"deduct": 1, "unlimited": 0}
-        year = int(r["from_date"][:4])
-        bal = balance_row(r["employee_id"], r["type"], year)
-        if t["deduct"] and not t["unlimited"] and r["days"] > bal["balance"]:
-            raise err("The balance is no longer enough for this request.", 409)
-        new_balance = bal["balance"] - r["days"] if t["deduct"] and not t["unlimited"] else bal["balance"]
-        db.run("UPDATE leave_balances SET balance=?, availed=availed+? WHERE employee_id=? AND leave_type=? AND year=?",
-               (new_balance, r["days"], r["employee_id"], r["type"], year))
-    status = "approved" if action == "approve" else "rejected"
-    db.run("UPDATE leave_requests SET status=?, decided_by=?, decided_at=?, note=? WHERE id=?",
-           (status, uid(), iso(utc_now()), note, r["id"]))
-    store.audit("leave." + status, 0, {"leave": r["code"], "employee_id": r["employee_id"], "type": r["type"],
-                                         "days": r["days"], "note": note})
+    cur = _current(r)
+    now = iso(utc_now())
+    if action == "reject":
+        db.run("UPDATE leave_approvals SET status='rejected', remark=?, decided_by=?, decided_at=? WHERE id=?", (note, uid(), now, cur["id"]))
+        db.run("UPDATE leave_approvals SET status='skipped' WHERE request_id=? AND status='waiting'", (r["id"],))
+        db.run("UPDATE leave_requests SET status='rejected', decided_by=?, decided_at=?, note=? WHERE id=?", (uid(), now, note, r["id"]))
+        store.audit("leave.rejected", 0, {"leave": r["code"], "employee_id": r["employee_id"], "type": r["type"], "kind": r["kind"],
+                                          "days": r["days"], "step": cur["step"], "note": note})
+        return request_out(db.one("SELECT * FROM leave_requests WHERE id=?", (r["id"],)))
+    nxt = db.one("SELECT * FROM leave_approvals WHERE request_id=? AND step>? ORDER BY step LIMIT 1", (r["id"], cur["step"]))
+    if not nxt:
+        _finalise(r)  # raises before anything is written when the balance is short
+    db.run("UPDATE leave_approvals SET status='approved', remark=?, decided_by=?, decided_at=? WHERE id=?", (note, uid(), now, cur["id"]))
+    if nxt:
+        db.run("UPDATE leave_approvals SET status='pending' WHERE id=?", (nxt["id"],))
+        db.run("UPDATE leave_requests SET step=?, approver_id=? WHERE id=?", (nxt["step"], nxt["approver_id"], r["id"]))
+        store.audit("leave.step_approved", 0, {"leave": r["code"], "step": cur["step"], "next": nxt["approver_id"], "note": note})
+    else:
+        db.run("UPDATE leave_requests SET status='approved', decided_by=?, decided_at=?, note=? WHERE id=?", (uid(), now, note, r["id"]))
+        store.audit("leave.approved", 0, {"leave": r["code"], "employee_id": r["employee_id"], "type": r["type"], "kind": r["kind"],
+                                          "days": r["days"], "note": note})
     return request_out(db.one("SELECT * FROM leave_requests WHERE id=?", (r["id"],)))
 
 
@@ -485,6 +736,20 @@ def rules_save(b: dict) -> dict:
         if not days:
             raise err("Choose at least one working day.")
         r["working_days"] = days
+    if "leave_chain" in b:
+        if b["leave_chain"] not in ("head_hr", "head"):
+            raise err("Approval chain must be head_hr (Team Head, then HR) or head (Team Head only).")
+        r["leave_chain"] = b["leave_chain"]
+    if "balance_exempt" in b:
+        codes = [str(x).upper() for x in (b["balance_exempt"] or []) if leave_type(str(x).upper())]
+        r["balance_exempt"] = codes
+    if "co_expiry_days" in b:
+        n = absint(b["co_expiry_days"])
+        if not 1 <= n <= 365:
+            raise err("Comp-off expiry must be 1–365 days.")
+        r["co_expiry_days"] = n
+    if "skip_holidays" in b:
+        r["skip_holidays"] = bool(b["skip_holidays"])
     s = store.settings()
     s["hr"] = r
     db.update_option("onespace_settings", s)

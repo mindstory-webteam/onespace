@@ -259,7 +259,7 @@ export function Bar({ title, right, onBack = goBack, back = true }) {
 
 // Scrollable page with pull-to-refresh, an optional sticky footer and a floating action button.
 // `topColor` paints the status-bar area (Home's peach header) while the page stays `bg`.
-export function Page({ children, header, footer, fab, onRefresh, scroll = true, bg = C.bg, topColor }) {
+export function Page({ children, header, footer, fab, onRefresh, onScroll, scroll = true, bg = C.bg, topColor }) {
   const [refreshing, setRefreshing] = useState(false);
   const insets = useSafeAreaInsets();
   const refresh = onRefresh && (async () => { setRefreshing(true); try { await onRefresh(); } catch { /* toast shown by caller */ } finally { setRefreshing(false); } });
@@ -268,7 +268,7 @@ export function Page({ children, header, footer, fab, onRefresh, scroll = true, 
     <SafeAreaView style={{ flex: 1, backgroundColor: bg }} edges={topColor ? ['left', 'right'] : ['top', 'left', 'right']}>
       {!!topColor && <View style={{ height: insets.top, backgroundColor: topColor }} />}
       {scroll ? (
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: (footer ? 24 : 32) + (fab ? 72 : 0) }}
+        <ScrollView keyboardShouldPersistTaps="handled" onScroll={onScroll} scrollEventThrottle={onScroll ? 200 : undefined} contentContainerStyle={{ paddingBottom: (footer ? 24 : 32) + (fab ? 72 : 0) }}
           refreshControl={refresh ? <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={C.primary} colors={[C.primary]} /> : undefined}>
           {inner}
         </ScrollView>

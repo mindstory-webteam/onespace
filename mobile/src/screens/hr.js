@@ -138,39 +138,6 @@ export function Attendance({ stacked }) {
   );
 }
 
-// ---- Leave ---------------------------------------------------------------------------------
-
-export function Leave({ stacked }) {
-  const os = useOS();
-  const [tab, setTab] = useState('pending');
-  const [req, reloadReq, err1] = useApi('hr/leave/requests?status=' + tab);
-  const [bal, reloadBal, err2] = useApi('hr/leave/balance');
-  if (!os.S || !req || !bal) return err1 || err2 ? <LoadError error={err1 || err2} retry={async () => { await reloadReq(); await reloadBal(); }} /> : <Loading />;
-  const reload = async () => { await reloadReq(); await reloadBal(); };
-  const c = req.counts;
-  return (
-    <Page onRefresh={reload} header={<Bar title="Leave" back={!!stacked} right={<Btn small variant="primary" icon="plus" label="Apply" onPress={() => openSheet('leave')} />} />}>
-      <Section title={`Balance · ${bal.year}`} style={{ paddingTop: 8 }}>
-        <Card>{bal.balances.map((b, i) => (
-          <Li key={b.code} first={i === 0} chev={false} left={<Badge tone={{ CL: 'pd', SL: 'pr', LOP: 'ch', WH: 'ok' }[b.code] || 'nt'} text={b.code} />} main={b.name}
-            sub={b.unlimited ? `${b.availed} used this year` : `${b.availed} used of ${b.quota}${b.pending ? ` · ${b.pending} pending` : ''}`}
-            right={b.unlimited ? null : <T w={700}>{b.balance} left</T>} />
-        ))}</Card>
-      </Section>
-      <View style={{ paddingTop: 22 }}>
-        <Chips items={['pending', 'approved', 'rejected', 'cancelled'].map(s => [s, `${cap(s)} · ${c[s] || 0}`])} value={tab} onChange={setTab} />
-      </View>
-      <View style={{ paddingHorizontal: 20, paddingTop: 12 }}>
-        <List items={req.requests} empty={<Empty text={`No ${tab} requests`} sub="Requests appear here as soon as they are sent." />}
-          render={(r, f) => <Li key={r.id} first={f} onPress={() => openSheet('leave-review', { k: os.stash(r) })} left={<Avatar name={r.employee_name} size={36} />}
-            main={`${r.mine ? '' : r.employee_name + ' · '}${r.type} · ${leaveRange(r)}`} sub={`${r.code} · ${r.days} day(s) · ${r.status === 'pending' ? 'waiting for ' + r.approver_name : r.status}`}
-            right={r.can_decide ? <Badge tone="pd" text="Review" /> : <LeaveBadge s={r.status} />} />} />
-      </View>
-      <Hint style={{ paddingHorizontal: 20 }}>The counts come from Approvals. Approving deducts the balance; rejecting changes nothing.</Hint>
-    </Page>
-  );
-}
-
 // ---- Team (Team Head) ----------------------------------------------------------------------
 
 export function Team() {

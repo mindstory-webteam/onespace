@@ -50,7 +50,7 @@ def test_holidays_and_optional_picks():
 def test_leave_skips_holidays():
     mo, wed = H["mo"], H["holiday"]
     mon = wed - dt.timedelta(days=2)
-    r = mo.ok("hr/leave/apply", {"type": "SL", "from": mon.isoformat(), "to": (mon + dt.timedelta(days=4)).isoformat()})
+    r = mo.ok("hr/leave/apply", {"type": "SL", "from": mon.isoformat(), "to": (mon + dt.timedelta(days=4)).isoformat(), "reason": "Personal"})
     assert r["days"] == 4, "Mon–Fri minus the Wednesday holiday"
     mo.ok(f"hr/leave/requests/{r['id']}/decision", {"action": "cancel"})
 

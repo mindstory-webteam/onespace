@@ -1,4 +1,4 @@
-# Onespace API reference (0.6.1)
+# Onespace API reference (0.7.0)
 
 The Python backend (`backend/`, FastAPI) serves one REST API used by both the web dashboard (`frontend/`) and the Android / iOS app (`mobile/`). Interactive documentation with request schemas is built in at **`/api/docs`** (OpenAPI JSON at `/api/openapi.json`).
 
@@ -160,3 +160,22 @@ All need a signed-in agency user. "HR" means Main Admin or HR. Timestamps are UT
 | POST | `/api/hr/ideas` | all | create `{title, body, anonymous}`, vote `{id, vote}`, status (HR) `{id, status}` |
 
 `/api/bootstrap` → `hr.quick` carries badge counts: `documents`, `opinions`, `payslip_new`, `next_holiday`.
+
+## Leave management (0.7)
+
+Request kinds: `leave` (LV-0000000), `cancel` (a cancellation of approved leave, also LV-), `compoff` (CO-0000000).
+Each request has an approval chain in `leave_approvals`: Team Head (step 1), then HR (step 2, `approver_id` 0 = any HR / Main Admin). Without a Team Head there is one HR step. Step statuses: `pending`, `waiting`, `approved`, `rejected`, `skipped`.
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/api/hr/leave/balance?year=` | each type has `balance`, `availed`, `pending`, `exempt`; CO adds `next_expiry` |
+| GET | `/api/hr/leave/days?from=&to=&day_type=full\|half` | `{days}` for the signed-in person: week offs and holidays skipped |
+| POST | `/api/hr/leave/apply` | `{type, from, to, day_type, reason*, new_contact, contact_phone, contact_address}`; 422 short balance (LOP/WH exempt), 409 overlap |
+| GET | `/api/hr/leave/requests?status=&scope=mine\|team&kind=leave\|cancel\|compoff&page=&per_page=` | `requests`, `counts`, `total`, `has_more`; each request has `steps`, `step_now`, `approver_name`, `can_decide`, `can_delete`, `can_request_cancel`, `cancel_pending` |
+| GET | `/api/hr/leave/requests/{id}` | the request plus `timeline` [{step, name, initials, role, status, remark, decided_at, decided_by_name}] |
+| POST | `/api/hr/leave/requests/{id}/decision` | `{action: approve\|reject\|delete\|cancel, note?}`: approve moves to the next step, and the last approval applies the request |
+| POST | `/api/hr/leave/requests/{id}/cancel-request` | `{reason?}` on your own approved leave that is not over yet |
+| GET | `/api/hr/leave/approvals` | requests waiting for you, `waiting`, `done_this_month` |
+| POST | `/api/hr/leave/compoff` | `{date, day_type, reason*}`: a past week off or holiday you worked |
+| GET | `/api/hr/leave/compoff` | `{available, used, earned, next_expiry, expiry_days}` |
+| POST | `/api/hr/rules` | adds `leave_chain` (`head_hr` \| `head`), `co_expiry_days`, `skip_holidays`, `balance_exempt` [codes] |

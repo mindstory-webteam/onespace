@@ -80,9 +80,9 @@ def test_leave_apply_validation_and_overlap():
     cl = next(b for b in bal["balances"] if b["code"] == "CL")
     assert cl["balance"] == 12 and cl["availed"] == 0
 
-    status, out = mo.post("hr/leave/apply", {"type": "CL", "from": wed.isoformat(), "to": monday.isoformat()})
+    status, out = mo.post("hr/leave/apply", {"type": "CL", "from": wed.isoformat(), "to": monday.isoformat(), "reason": "Personal"})
     assert status == 422, "end before start"
-    status, out = mo.post("hr/leave/apply", {"type": "CL", "from": monday.isoformat(), "to": (monday + dt.timedelta(days=20)).isoformat()})
+    status, out = mo.post("hr/leave/apply", {"type": "CL", "from": monday.isoformat(), "to": (monday + dt.timedelta(days=20)).isoformat(), "reason": "Personal"})
     assert status == 422 and "Not enough CL" in out["message"], "no leave over balance"
 
     req = mo.ok("hr/leave/apply", {"type": "CL", "from": monday.isoformat(), "to": wed.isoformat(), "reason": "Family function"})
@@ -90,17 +90,17 @@ def test_leave_apply_validation_and_overlap():
     assert req["approver_id"] == H["head"].id, "routed to the reporting manager"
     H["req"] = req
 
-    status, out = mo.post("hr/leave/apply", {"type": "SL", "from": wed.isoformat(), "to": wed.isoformat()})
+    status, out = mo.post("hr/leave/apply", {"type": "SL", "from": wed.isoformat(), "to": wed.isoformat(), "reason": "Personal"})
     assert status == 409 and "overlap" in out["message"]
 
     # LOP is allowed beyond any balance.
     later = monday + dt.timedelta(days=7)
-    lop = mo.ok("hr/leave/apply", {"type": "LOP", "from": later.isoformat(), "to": (later + dt.timedelta(days=5)).isoformat()})
+    lop = mo.ok("hr/leave/apply", {"type": "LOP", "from": later.isoformat(), "to": (later + dt.timedelta(days=5)).isoformat(), "reason": "Personal"})
     assert lop["days"] == 6, "Mon–Sat are working days by default"
     H["lop"] = lop
     # Pending requests reserve balance: a second CL that would exceed 12 − 3 is refused.
     far = monday + dt.timedelta(days=21)
-    status, out = mo.post("hr/leave/apply", {"type": "CL", "from": far.isoformat(), "to": (far + dt.timedelta(days=12)).isoformat()})
+    status, out = mo.post("hr/leave/apply", {"type": "CL", "from": far.isoformat(), "to": (far + dt.timedelta(days=12)).isoformat(), "reason": "Personal"})
     assert status == 422
 
 
@@ -114,14 +114,16 @@ def test_approval_routing_and_balance_deduction():
     assert status == 403, "an unrelated member cannot decide"
 
     out = head.ok(f"hr/leave/requests/{req['id']}/decision", {"action": "approve", "note": "Enjoy"})
+    assert out["status"] == "pending" and out["step_now"] == 2 and out["approver_name"] == "HR", "Team Head first, then HR"
+    status, _ = head.post(f"hr/leave/requests/{req['id']}/decision", {"action": "approve"})
+    assert status == 403, "the Team Head's step is done"
+    out = hrp.ok(f"hr/leave/requests/{req['id']}/decision", {"action": "approve"})
     assert out["status"] == "approved"
     cl = next(b for b in mo.get(f"hr/leave/balance?year={H['monday'].year}")[1]["balances"] if b["code"] == "CL")
     assert cl["balance"] == 9 and cl["availed"] == 3, "approval deducts the balance"
-    status, _ = head.post(f"hr/leave/requests/{req['id']}/decision", {"action": "approve"})
+    status, _ = hrp.post(f"hr/leave/requests/{req['id']}/decision", {"action": "approve"})
     assert status == 403, "a decided request cannot be decided again"
 
-    status, out = head.post(f"hr/leave/requests/{H['lop']['id']}/decision", {"action": "reject"})
-    assert status == 422, "rejecting needs a note"
     out = head.ok(f"hr/leave/requests/{H['lop']['id']}/decision", {"action": "reject", "note": "Project deadline"})
     assert out["status"] == "rejected"
     lop = next(b for b in mo.get(f"hr/leave/balance?year={H['monday'].year}")[1]["balances"] if b["code"] == "LOP")
@@ -129,7 +131,7 @@ def test_approval_routing_and_balance_deduction():
 
     # No reporting manager: HR decides.
     day = H["monday"] + dt.timedelta(days=1)
-    r2 = lone.ok("hr/leave/apply", {"type": "SL", "from": day.isoformat(), "to": day.isoformat()})
+    r2 = lone.ok("hr/leave/apply", {"type": "SL", "from": day.isoformat(), "to": day.isoformat(), "reason": "Personal"})
     assert r2["approver_id"] == 0 and r2["approver_name"] == "HR"
     assert hrp.ok(f"hr/leave/requests/{r2['id']}/decision", {"action": "approve"})["status"] == "approved"
 

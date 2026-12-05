@@ -5,7 +5,7 @@ import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
 import { useOS } from '../lib/os';
 import { api } from '../lib/api';
-import { closeSheet, openNew } from '../lib/nav';
+import { closeSheet, go, openNew } from '../lib/nav';
 import { ROLE_LABEL, roleNames, title } from '../lib/format';
 import { TEMPLATE_VARS } from '../lib/logic';
 import { Btn, Card, DetailGrid, Eyebrow, H1, H2, Hint, Prose, Small, T } from '../ui/kit';
@@ -147,8 +147,8 @@ export function LeaveReview({ r }) {
   const os = useOS();
   const [note, setNote] = useState('');
   const decide = async action => {
-    await api(`hr/leave/requests/${r.id}/decision`, { action, note });
-    await os.refresh(); closeSheet(); os.toast(action === 'approve' ? 'Leave approved. Balance updated.' : action === 'reject' ? 'Leave rejected.' : 'Request cancelled.');
+    const out = await api(`hr/leave/requests/${r.id}/decision`, { action, note });
+    await os.refresh(); closeSheet(); os.toast(action === 'approve' ? (out.status === 'approved' ? 'Approved. Balance updated.' : `Approved. Sent to ${out.approver_name}.`) : action === 'reject' ? 'Rejected.' : 'Request withdrawn.');
   };
   const approve = useSubmit(() => decide('approve'));
   const reject = useSubmit(() => decide('reject'));
@@ -163,8 +163,9 @@ export function LeaveReview({ r }) {
       <DetailGrid pairs={[['From', r.from_date], ['To', r.to_date], ['Approver', r.approver_name], ['Status', r.status]]} />
       {!!r.reason && <Card style={{ padding: 14 }}><Small>Reason</Small><T>{r.reason}</T></Card>}
       {!!r.note && <Card style={{ padding: 14 }}><Small>Decision note</Small><T>{r.note}</T></Card>}
-      {r.can_decide && <Field label="Note (needed to reject)" multiline rows={3} value={note} onChange={setNote} />}
-      <Hint>Approving deducts the balance. Rejecting changes nothing. Every action is written to the Audit trail.</Hint>
+      {r.can_decide && <Field label="Remark (optional)" multiline rows={3} value={note} onChange={setNote} />}
+      <Btn variant="text" label="Open full details and approval timeline" onPress={() => { closeSheet(); setTimeout(() => go('/leave-detail?id=' + r.id), 50); }} />
+      <Hint>Team Head approves first, then HR. The last approval deducts the balance. Every action is written to the Audit trail.</Hint>
       <FormError error={err} />
     </Sheet>
   );

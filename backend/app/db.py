@@ -178,6 +178,17 @@ CREATE TABLE IF NOT EXISTS leave_requests (
   created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS leave_requests_emp ON leave_requests(employee_id, status);
+CREATE TABLE IF NOT EXISTS leave_approvals (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  request_id INTEGER NOT NULL,
+  step INTEGER NOT NULL,
+  approver_id INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'waiting',
+  remark TEXT NOT NULL DEFAULT '',
+  decided_by INTEGER NOT NULL DEFAULT 0,
+  decided_at TEXT NOT NULL DEFAULT '',
+  UNIQUE(request_id, step)
+);
 CREATE TABLE IF NOT EXISTS holidays (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   date TEXT NOT NULL UNIQUE,
@@ -273,6 +284,13 @@ CREATE TABLE IF NOT EXISTS idea_votes (
 MIGRATIONS = [
     ("users", "team", "TEXT NOT NULL DEFAULT ''"),
     ("users", "reports_to", "INTEGER NOT NULL DEFAULT 0"),
+    # 0.7 leave management: request kind, half day, contact while away, cancellation link, approval step
+    ("leave_requests", "kind", "TEXT NOT NULL DEFAULT 'leave'"),
+    ("leave_requests", "day_type", "TEXT NOT NULL DEFAULT 'full'"),
+    ("leave_requests", "contact_phone", "TEXT NOT NULL DEFAULT ''"),
+    ("leave_requests", "contact_address", "TEXT NOT NULL DEFAULT ''"),
+    ("leave_requests", "parent_id", "INTEGER NOT NULL DEFAULT 0"),
+    ("leave_requests", "step", "INTEGER NOT NULL DEFAULT 1"),
 ]
 
 

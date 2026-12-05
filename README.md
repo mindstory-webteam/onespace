@@ -1,4 +1,4 @@
-# Onespace 0.6.1 — Python API + React web + React Native mobile
+# Onespace 0.7.0 — Python API + React web + React Native mobile
 
 Onespace is an agency workspace for clients, engagements, deliverables, approvals, agreements, client funds, time, monthly billing, reports and a client portal. This project is the **WordPress plugin rebuilt as a Python API with two front ends**:
 
@@ -12,6 +12,32 @@ Onespace is an agency workspace for clients, engagements, deliverables, approval
 The frontend keeps the original design. It uses the plugin's `app.css` unchanged, with the same markup, class names, logo and favicon, so every screen looks as it did before. The mobile app follows the same design system (colours, type, badges, cards) adapted for phones; its approved designs are at https://claude.ai/artifact/1yoWvms6xjgJWvNLwnS4Vi.
 
 ---
+
+## What's new in 0.7: leave management
+
+A full leave module on web and mobile, following the "17 · App · Leave management" designs.
+
+- **Leave home**:
+  - Three tabs: Leave application, Leave cancellation and Comp-off.
+  - A balance table (Balance in green, Availed in red) and Pending / Approved / Rejected filters.
+  - Each request shows its LV-0000000 code, reason, dates and type tag (for example SL:1), with a ⋮ menu: View, Request cancellation, Delete.
+  - Pull to refresh, infinite scroll, loading skeleton, and empty and offline states.
+  - An **Approval** button with a red count, for approvers only.
+- **Apply leave**:
+  - Leave type with its live balance, From → To dates and Full day / Half day (half day only for a single date).
+  - A days counter that skips week offs and holidays, a required reason, and optional contact details while away.
+  - Inline errors for missing fields, short balance (LOP and work from home are exempt) and overlapping dates.
+- **Approval chain**: the Team Head approves first, then HR. Without a Team Head the request goes straight to HR, and a rejection at any step ends it. The remark is optional. The leave detail shows the timeline: who approved and when, who is waiting, and any rejection remark.
+- **Delete**: your own request, while it is still pending (with a confirmation).
+- **Cancellation**: cancelling approved leave goes through the same approvers. Once approved, the days return to your balance.
+- **Comp-off**: request comp-off for a week off or holiday you worked. Once approved, it credits a CO balance that expires after 60 days (configurable), and you take it with Apply leave → Comp-off.
+- **HR rules** (web → Leave → Attendance rules):
+  - Approval chain: Team Head then HR, or Team Head only.
+  - Comp-off expiry.
+  - Whether holidays count as leave days.
+  - Which leave types are not limited by balance.
+
+Database: new columns are added to `leave_requests` and a new `leave_approvals` table is created automatically on start. Existing requests keep working and show their single approver. A reason is now required when applying for leave.
 
 ## What's new in 0.6: quick actions
 
@@ -257,7 +283,7 @@ Build the frontend **before** starting the backend. The backend only serves `fro
 |---|---|
 | http://localhost:5173 | React app (development mode) |
 | http://localhost:8000 | React app + API (single-server mode) |
-| http://localhost:8000/api/health | Backend health check: `{"ok":true,"version":"0.6.1"}` |
+| http://localhost:8000/api/health | Backend health check: `{"ok":true,"version":"0.7.0"}` |
 | http://localhost:8000/api/docs | Interactive API documentation (Swagger UI) |
 
 ---
