@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { authCall } from './lib/api.js';
 import logo from './mindstory-logo.png';
+import devLogo from './mindpixel-logo.webp';
 import './demo-login.css';
 
 export default function Login({ onSignedIn }) {
@@ -79,7 +80,7 @@ export default function Login({ onSignedIn }) {
         </form>
         <p className="hint">Client access is enabled by your account manager.<br />Your first successful code verifies your email.</p>
       </main>
-      <div className="login-foot">Less chasing. More meaningful work.</div>
+      <div className="login-dev"><span>Developed by</span><img src={devLogo} alt="Mind Pixel" width="96" height="17" /></div>
     </div>
   );
 }

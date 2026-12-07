@@ -10,6 +10,7 @@ import { Icon } from '../ui/Icon';
 import { C, F } from '../ui/theme';
 
 const logo = require('../../assets/mindstory-logo.png');
+const devLogo = require('../../assets/mindpixel-logo.png');
 
 export default function SignIn() {
   const os = useOS();
@@ -123,7 +124,10 @@ export default function SignIn() {
               {serverBlock}
               {!editServer && !!serverNote && <Small style={{ textAlign: 'center' }}>{serverNote}</Small>}
               <View style={{ flex: 1, minHeight: 8 }} />
-              <Small style={{ textAlign: 'center' }}>Less chasing. More meaningful work.</Small>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }} accessible accessibilityLabel="Developed by Mind Pixel">
+                <Small>Developed by</Small>
+                <Image source={devLogo} style={{ width: 96, height: 17 }} resizeMode="contain" />
+              </View>
             </View>
           </View>
         </ScrollView>

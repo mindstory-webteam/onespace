@@ -67,3 +67,7 @@ tr.muted td{color:#a3a3a3}
 .timeline .tl-approved::before{background:#2e8b57}.timeline .tl-pending::before{background:#e08a2e}.timeline .tl-rejected::before{background:#c0392b}
 .timeline .tl-approved>span{color:#22693a}.timeline .tl-pending>span{color:#9a4a07}.timeline .tl-rejected>span{color:#a23c25}
 .badge.lv-CL{background:#fff0e4;color:#9a4a07}.badge.lv-SL{background:#eaf1ff;color:#2f55a8}.badge.lv-LOP{background:#ffece8;color:#a23c25}.badge.lv-WH{background:#e8f5ec;color:#22693a}.badge.lv-CO{background:#f1ebfb;color:#5b3f99}
+
+/* "Developed by" credit under the sign-in card */
+.login-dev{display:flex;align-items:center;gap:8px;margin-top:14px;font-size:11px;color:#8a7d70}.login-dev img{width:96px;height:17px;display:block}
+.login-dev{margin-top:30px}

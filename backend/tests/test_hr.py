@@ -71,7 +71,7 @@ def test_attendance_scope_by_role():
 def test_leave_apply_validation_and_overlap():
     mo = H["mo"]
     monday = next_weekday(dt.date.fromisoformat(store.today()), 0)
-    if monday.year != dt.date.fromisoformat(store.today()).year or monday.month == 12 and monday.day > 20:
+    if monday.year != dt.date.fromisoformat(store.today()).year or monday.month >= 10:  # later tests go ~12 weeks ahead
         monday = dt.date(monday.year + (1 if monday.month == 12 else 0), 2, 2)  # keep the dates inside one year
         monday = next_weekday(monday - dt.timedelta(days=1), 0)
     H["monday"] = monday
