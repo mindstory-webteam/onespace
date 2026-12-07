@@ -7,10 +7,10 @@ import { useOS } from '../lib/os';
 import { Btn, Card, Eyebrow, H1, H2, IconBtn, Row, Small, Sub, T } from '../ui/kit';
 import { Field, FormError } from '../ui/form';
 import { Icon } from '../ui/Icon';
+import { DevCredit } from '../ui/DevCredit';
 import { C, F } from '../ui/theme';
 
 const logo = require('../../assets/mindstory-logo.png');
-const devLogo = require('../../assets/mindpixel-logo.png');
 
 export default function SignIn() {
   const os = useOS();
@@ -124,10 +124,7 @@ export default function SignIn() {
               {serverBlock}
               {!editServer && !!serverNote && <Small style={{ textAlign: 'center' }}>{serverNote}</Small>}
               <View style={{ flex: 1, minHeight: 8 }} />
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }} accessible accessibilityLabel="Developed by Mind Pixel">
-                <Small>Developed by</Small>
-                <Image source={devLogo} style={{ width: 96, height: 17 }} resizeMode="contain" />
-              </View>
+              <DevCredit />
             </View>
           </View>
         </ScrollView>
@@ -177,6 +174,7 @@ export default function SignIn() {
           <Btn full label="Use another email / request a new code" style={{ marginTop: 10 }} onPress={reset} />
           <View style={{ flex: 1, minHeight: 24 }} />
           {!demoCode && <Small style={{ textAlign: 'center' }}>Keep this screen open. The code can fill in automatically from your email on iOS and Android.</Small>}
+          <DevCredit style={{ marginTop: 14 }} />
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>

@@ -4,6 +4,7 @@ import { Redirect } from 'expo-router';
 import { useOS } from '../lib/os';
 import { Btn, H1, Loading, Sub, T } from '../ui/kit';
 import { C } from '../ui/theme';
+import { DevCredit } from '../ui/DevCredit';
 
 export default function Index() {
   const { phase, S, error, retry, logout } = useOS();
@@ -17,6 +18,7 @@ export default function Index() {
       <Sub>{error}</Sub>
       {phase !== 'blocked' && <Btn variant="primary" label="Try again" onPress={retry} />}
       <Btn label="Sign out" onPress={logout} />
+      <DevCredit style={{ position: 'absolute', left: 0, right: 0, bottom: 28 }} />
     </View>
   );
 }
